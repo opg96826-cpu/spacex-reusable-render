@@ -466,61 +466,205 @@
     return g;
   }
 
-  // Stylized orbital rocket (Falcon/Saturn/Starship proportions) with optional landing legs, grid fins, and glowing plume
-  function rocketModel({ r = 0.42, h1 = 4.6, h2 = 1.8, bodyCol = 0xf0eee6, interCol = 0x1c1e24,
-    legs = false, fins = false, plume = false, fairing = true, steel = false } = {}) {
+  // Detailed multi-part orbital rocket (Saturn V / Falcon 9 / Starship proportions)
+  function rocketModel({ r = 0.42, h1 = 4.6, h2 = 1.8, bodyCol = 0xf2efe8, interCol = 0x1a1c22,
+    legs = false, fins = false, plume = false, fairing = true, steel = false, flaps = false, saturn = false, nNozzles = 9 } = {}) {
     const g = new THREE.Group();
-    const mOpt = steel ? { metalness: 0.65, roughness: 0.32 } : { roughness: 0.55 };
-    const st1 = cyl(r, r * 1.02, h1, bodyCol, 0, h1 / 2, 0, 14, mOpt);
+    const mOpt = steel ? { metalness: 0.68, roughness: 0.28 } : { roughness: 0.52 };
+    const st1 = cyl(r, r * 1.01, h1, bodyCol, 0, h1 / 2, 0, 16, mOpt);
     g.add(st1);
-    const inter = cyl(r * 1.01, r * 1.01, 0.55, interCol, 0, h1 + 0.25, 0, 14);
+    // Vertical black raceway cable spine + subtle ring seams
+    if (!steel && !saturn) {
+      g.add(box(r * 0.24, h1 * 0.92, 0.08, 0x22262e, 0, h1 * 0.48, r * 0.98));
+      g.add(cyl(r * 1.02, r * 1.02, 0.08, 0x262930, 0, h1 * 0.14, 0, 16));
+      g.add(cyl(r * 1.02, r * 1.02, 0.08, 0x262930, 0, h1 * 0.72, 0, 16));
+    }
+    if (saturn) {
+      // Classic Apollo roll patterns & S-IC/S-II black bands + F-1 fairings
+      g.add(cyl(r * 1.03, r * 1.03, h1 * 0.16, 0x181a1f, 0, h1 * 0.12, 0, 16));
+      g.add(cyl(r * 1.02, r * 1.02, h1 * 0.14, 0x181a1f, 0, h1 * 0.62, 0, 16));
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const fn = box(r * 0.35, h1 * 0.22, r * 0.55, 0xf2efe8, Math.cos(a) * r * 0.95, h1 * 0.11, Math.sin(a) * r * 0.95);
+        fn.rotation.y = -a; g.add(fn);
+      }
+    }
+    if (steel) {
+      for (let ry = 0.5; ry < h1; ry += 0.65) {
+        g.add(cyl(r * 1.015, r * 1.015, 0.04, 0x9aa3b0, 0, ry, 0, 16));
+      }
+      // Booster catch pins near top of Super Heavy!
+      [-1, 1].forEach(sx => g.add(box(0.28, 0.18, 0.22, 0x3b424d, sx * r * 1.08, h1 - 0.35, 0)));
+    }
+    const inter = cyl(r * 1.01, r * 1.01, 0.52, steel ? 0x262b34 : interCol, 0, h1 + 0.24, 0, 16);
     g.add(inter);
+
     let st2 = null;
     if (h2 > 0) {
       st2 = new THREE.Group();
-      st2.add(cyl(r * 0.98, r * 0.98, h2, steel ? 0xd0d6de : 0xf6f4ec, 0, h2 / 2, 0, 14, mOpt));
-      if (fairing) {
-        const nose = mesh(new THREE.ConeGeometry(r * 1.04, h2 * 0.85, 14), mat(steel ? 0xd0d6de : 0xf6f4ec, mOpt), 0, h2 + h2 * 0.42, 0);
-        st2.add(nose);
+      const s2r = saturn ? r * 0.78 : r * 0.98;
+      st2.add(cyl(s2r, saturn ? r : s2r, h2, steel ? 0xd2d8e2 : 0xf7f4ec, 0, h2 / 2, 0, 16, mOpt));
+      if (flaps) {
+        // Starship forward & aft aerodynamic belly flaps + dark hex thermal shield face
+        st2.add(box(s2r * 1.65, h2 * 0.96, 0.14, 0x1b1e24, 0, h2 * 0.5, -s2r * 0.94));
+        st2.add(mesh(new THREE.ConeGeometry(s2r * 1.01, h2 * 0.86, 16), mat(0x1b1e24), 0, h2 + h2 * 0.43, -0.05));
+        [-1, 1].forEach(sx => {
+          const aft = box(s2r * 0.75, h2 * 0.52, 0.08, 0x262930, sx * s2r * 1.25, h2 * 0.35, 0);
+          aft.rotation.z = -sx * 0.12; st2.add(aft);
+          const fwd = box(s2r * 0.52, h2 * 0.36, 0.07, 0x262930, sx * s2r * 1.05, h2 * 1.15, 0);
+          fwd.rotation.z = -sx * 0.32; st2.add(fwd);
+        });
       }
-      st2.position.y = h1 + 0.52;
+      if (fairing) {
+        const noseH = saturn ? h2 * 1.05 : h2 * 0.85;
+        const nose = mesh(new THREE.ConeGeometry(s2r * 1.04, noseH, 16), mat(steel ? 0xd2d8e2 : 0xf7f4ec, mOpt), 0, h2 + noseH / 2, 0);
+        st2.add(nose);
+        if (saturn) {
+          st2.add(cyl(0.03, 0.05, h2 * 0.55, 0xf2efe8, 0, h2 + noseH + h2 * 0.25, 0, 8)); // Escape tower!
+        }
+      }
+      st2.position.y = h1 + 0.5;
       g.add(st2);
     }
+
     const legGroups = [];
     if (legs) {
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2 + Math.PI / 4;
         const lp = new THREE.Group();
-        lp.position.set(Math.cos(a) * r * 1.02, 0.22, Math.sin(a) * r * 1.02);
+        lp.position.set(Math.cos(a) * r * 1.02, 0.28, Math.sin(a) * r * 1.02);
         lp.rotation.y = -a;
-        const strut = box(0.75, 0.08, 0.14, 0x1f2228, 0.32, -0.15, 0);
-        strut.rotation.z = -0.52;
-        lp.add(strut);
+        const mainStrut = box(0.95, 0.1, 0.18, 0x1a1d24, 0.38, -0.18, 0);
+        mainStrut.rotation.z = -0.58; lp.add(mainStrut);
+        const hydPiston = cyl(0.04, 0.04, 0.72, 0x8f98a6, 0.25, 0.15, 0, 6);
+        hydPiston.rotation.z = -0.68; lp.add(hydPiston);
+        lp.add(box(0.28, 0.06, 0.28, 0x3b424d, 0.8, -0.44, 0));
         g.add(lp); legGroups.push(lp);
       }
     }
     if (fins) {
       for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2;
-        const f = box(0.38, 0.06, 0.28, 0x454a54, Math.cos(a) * r * 1.18, h1 - 0.1, Math.sin(a) * r * 1.18);
-        f.rotation.y = -a; g.add(f);
+        const fg = new THREE.Group();
+        fg.position.set(Math.cos(a) * r * 1.24, h1 - 0.12, Math.sin(a) * r * 1.24);
+        fg.rotation.y = -a;
+        fg.add(box(0.45, 0.06, 0.34, 0x5c6470, 0, 0, 0));
+        fg.add(box(0.32, 0.08, 0.22, 0x262b34, 0, 0, 0)); // Waffle interior contrast!
+        g.add(fg);
       }
     }
-    // Engine nozzles at base
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const rad = i === 4 ? 0 : r * 0.55;
-      g.add(cyl(0.06, 0.1, 0.24, 0x262930, Math.cos(a) * rad, -0.1, Math.sin(a) * rad, 8));
+    // Engine Octaweb skirt + bell nozzles
+    g.add(cyl(r * 0.96, r * 1.02, 0.26, 0x20232a, 0, 0.05, 0, 14));
+    const rings = nNozzles === 5 ? 4 : 8;
+    for (let i = 0; i <= rings; i++) {
+      const a = (i / rings) * Math.PI * 2;
+      const rad = i === rings ? 0 : r * 0.62;
+      g.add(cyl(0.05, 0.11, 0.28, 0x353942, Math.cos(a) * rad, -0.12, Math.sin(a) * rad, 8));
     }
     let flame = null;
     if (plume) {
       flame = new THREE.Group();
-      const f1 = mesh(new THREE.ConeGeometry(r * 0.85, h1 * 0.48, 10), mat(0xff8c24, { emissive: 0xff6b14, emissiveIntensity: 2.0 }), 0, -h1 * 0.24, 0);
+      const f1 = mesh(new THREE.ConeGeometry(r * 0.88, h1 * 0.52, 12), mat(0xff8c24, { emissive: 0xff5a10, emissiveIntensity: 1.9 }), 0, -h1 * 0.26, 0);
       f1.rotation.x = Math.PI; flame.add(f1);
-      flame.position.y = -0.18; g.add(flame);
+      const fCore = mesh(new THREE.ConeGeometry(r * 0.44, h1 * 0.32, 10), mat(0xfff4c2, { emissive: 0xffd275, emissiveIntensity: 2.5 }), 0, -h1 * 0.16, 0);
+      fCore.rotation.x = Math.PI; flame.add(fCore);
+      flame.position.y = -0.22; g.add(flame);
     }
     g.stage1 = st1; g.stage2 = st2; g.legs = legGroups; g.flame = flame;
     return g;
+  }
+
+  // Authentic Space Shuttle Orbiter (Delta wings, OMS pods, black carbon nose & thermal belly, vertical stabilizer)
+  function shuttleOrbiter(scale = 1) {
+    const g = new THREE.Group();
+    const fuse = cyl(0.52, 0.56, 3.8, 0xf2efe6, 0, 1.0, 0, 12); fuse.rotation.z = Math.PI / 2; g.add(fuse);
+    const nose = mesh(new THREE.ConeGeometry(0.52, 1.15, 12), mat(0xf2efe6), 2.45, 0.96, 0); nose.rotation.z = -Math.PI / 2; g.add(nose);
+    g.add(box(0.4, 0.35, 0.42, 0x1a1c22, 2.85, 0.92, 0)); // Carbon nose cap
+    g.add(box(0.55, 0.18, 0.72, 0x181c24, 1.9, 1.38, 0)); // Dark cockpit windshields
+    // Swept delta wings + black reinforced edges + underbelly tiles!
+    [-1, 1].forEach(sz => {
+      const wInner = box(2.4, 0.14, 1.6, 0xf2efe6, -0.45, 0.72, sz * 1.15); wInner.rotation.y = sz * 0.35; g.add(wInner);
+      const wEdge = box(2.5, 0.15, 0.35, 0x1c1e24, -0.35, 0.71, sz * 1.85); wEdge.rotation.y = sz * 0.38; g.add(wEdge);
+      const oms = cyl(0.22, 0.25, 0.95, 0xf2efe6, -1.65, 1.35, sz * 0.48, 8); oms.rotation.z = Math.PI / 2; g.add(oms);
+    });
+    g.add(box(3.4, 0.1, 0.95, 0x181a20, 0, 0.56, 0)); // Black ceramic heat tiles underside!
+    const vTail = box(1.05, 1.35, 0.14, 0xf2efe6, -1.5, 1.95, 0); vTail.rotation.z = 0.28; g.add(vTail);
+    [[-0.2, 0.8], [0.2, 0.8], [0, 1.15]].forEach(([zOff, yOff]) => {
+      const bell = cyl(0.12, 0.22, 0.38, 0x353942, -2.05, yOff, zOff, 8); bell.rotation.z = Math.PI / 2; g.add(bell);
+    });
+    g.scale.setScalar(scale); return g;
+  }
+
+  // Authentic Boeing 747 Jetliner with upper-deck hump & 4 underwing jet nacelles
+  function boeing747(scale = 1) {
+    const g = new THREE.Group();
+    const fuse = cyl(0.48, 0.46, 5.2, 0xf7f5ef, 0, 0, 0, 14); fuse.rotation.z = Math.PI / 2; g.add(fuse);
+    const nose = mesh(new THREE.ConeGeometry(0.46, 0.95, 14), mat(0xf7f5ef), 3.05, -0.04, 0); nose.rotation.z = -Math.PI / 2; g.add(nose);
+    // Iconic 747 Upper Deck Hump + dark cockpit windows!
+    const hump = cyl(0.32, 0.38, 2.0, 0xf7f5ef, 1.4, 0.36, 0, 12); hump.rotation.z = Math.PI / 2; g.add(hump);
+    g.add(box(0.55, 0.14, 0.58, 0x1c2536, 2.55, 0.28, 0));
+    // Swept main wings, horizontal tailplane, vertical fin + Blue cheatline stripe
+    g.add(box(5.2, 0.1, 0.12, 0x265c9c, 0, 0.04, 0.46));
+    g.add(box(5.2, 0.1, 0.12, 0x265c9c, 0, 0.04, -0.46));
+    [-1, 1].forEach(sz => {
+      const wing = box(1.2, 0.12, 2.6, 0xe8e4dc, -0.1, -0.08, sz * 1.45); wing.rotation.y = -sz * 0.42; g.add(wing);
+      [0.95, 1.85].forEach(ez => {
+        const eng = cyl(0.16, 0.15, 0.65, 0x4a525e, -0.1 - ez * 0.35, -0.26, sz * ez, 10); eng.rotation.z = Math.PI / 2; g.add(eng);
+      });
+      const hStab = box(0.65, 0.08, 1.05, 0xe8e4dc, -2.3, 0.08, sz * 0.65); hStab.rotation.y = -sz * 0.35; g.add(hStab);
+    });
+    const tail = box(0.95, 1.25, 0.12, 0x265c9c, -2.15, 0.78, 0); tail.rotation.z = 0.28; g.add(tail);
+    g.scale.setScalar(scale); return g;
+  }
+
+  // Open steel lattice launch/gantry tower with platform decks & spire
+  function gantryTower(h = 7.2, col = 0x454d59) {
+    const g = new THREE.Group();
+    const m = mat(col, { roughness: 0.75 });
+    [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]].forEach(([x, z]) => {
+      g.add(mesh(new THREE.BoxGeometry(0.16, h, 0.16), m, x, h / 2, z));
+    });
+    for (let y = 1.2; y <= h; y += 1.45) {
+      g.add(box(1.3, 0.12, 1.3, col, 0, y, 0));
+    }
+    g.add(cyl(0.03, 0.08, 1.6, 0xd93b32, 0, h + 0.8, 0, 6));
+    return g;
+  }
+
+  // Enclosed High-Bay Hangar Interior (vertical steel I-beams, overhead trusses, crane bridge, glowing skylights)
+  function hangarShell(sc, { wall = 0x3b4454, floor = 0x525864, crane = true } = {}) {
+    sc.add(box(24, 0.12, 18, floor, 0, 0.06, -1.5));
+    for (let x = -9; x <= 9; x += 4.5) {
+      sc.add(box(0.32, 8.5, 0.4, wall, x, 4.25, -7.2));
+      sc.add(box(0.28, 0.32, 16, 0x4b5363, x, 7.6, -1.0));
+    }
+    sc.add(box(24, 8.5, 0.25, wall, 0, 4.25, -7.4));
+    for (let x = -6; x <= 6; x += 6) {
+      sc.add(box(2.2, 0.12, 0.7, 0xfff0c4, x, 7.35, -2.5, { emissive: 0xffd275, emissiveIntensity: 1.5 }));
+    }
+    if (crane) {
+      sc.add(box(22, 0.45, 0.55, 0xd99626, 0, 6.45, -2.2)); // Yellow overhead bridge crane!
+      sc.add(box(0.9, 0.35, 0.7, 0x262930, 1.5, 6.1, -2.2));
+    }
+  }
+
+  // Gold thermal foil satellite with twin blue solar arrays
+  function satelliteModel(s = 1) {
+    const g = new THREE.Group();
+    g.add(box(0.45 * s, 0.35 * s, 0.45 * s, 0xe8c56a, 0, 0, 0, { metalness: 0.45 }));
+    [-1, 1].forEach(sx => g.add(box(1.1 * s, 0.04 * s, 0.38 * s, 0x265c9c, sx * 0.82 * s, 0, 0, { emissive: 0x163866, emissiveIntensity: 0.4 })));
+    g.add(cyl(0.18 * s, 0.04 * s, 0.12 * s, 0xd8dce4, 0, 0.22 * s, 0, 10));
+    return g;
+  }
+
+  // Rolling 3D ocean surface waves strip
+  function oceanWaves(sc, zCenter = 0, col = 0x1c5c8f, count = 14) {
+    const arr = [];
+    for (let i = 0; i < count; i++) {
+      const w = box(28, 0.35, 1.2, i % 2 ? col : 0x266da6, 0, 0.05, zCenter - 12 + i * 2.2);
+      sc.add(w); arr.push(w);
+    }
+    return arr;
   }
 
   // Autonomous ocean drone ship ("Of Course I Still Love You") with deck bullseye & thrusters
@@ -558,115 +702,150 @@
   K.U = Object.assign(K.U || {}, {
     seg, sseg, loopPos, facadeTex, skyscraper, officeDesk, bookcase, pottedPlant,
     wallFrame, dressRoom, detailedHouse, streetLife, accessory, curveLine, chartBoard, freightTrain,
-    rocketModel, droneShip, palmTree, put
+    rocketModel, shuttleOrbiter, boeing747, gantryTower, hangarShell, satelliteModel, oceanWaves, droneShip, palmTree, put
   });
 })(window.KAZ);
 
 // === 01_intro_russia_omelek.js ===
-// Part 1: S01 - S17 (Beats 0..102) — 1969 Moon Expendability, 747 Analogy, Shuttle Hangar, El Segundo Brainstorm, Moscow Insult, 2% Metal Breakdown, Kwajalein Coral Reef
+// Part 1 (Upgraded Rich 3D): S01 - S17 (Beats 0..102) — Saturn V Launch & Splashdown, 747 Airport Cliff, Shuttle Tile Hangar, El Segundo Workshop, Moscow Kremlin & Plane Cabin 2% Metal Cutaway
 (function (K) {
   const { THREE, clamp, smooth, lerp, ramp, rng, mat, glow, mesh, box, cyl, ball } = K;
   const H = K.U;
 
-  // S01 (b 0..1): 1969 Moon Rocket Rising & Discarding 99% Into Ocean
+  // S01 (b 0..1): 1969 Saturn V Launch Complex 39A + Ocean Stage Discard
   K.reg('S01', { leftLabel: 'APOLLO • 1969', rightLabel: 'WASTE', value: '$25B+ -> 1 FLIGHT', status: '99% THROWN IN OCEAN', statusColor: '#ff7a66', sub: 'ZERO REUSABILITY' }, K => {
-    const sc = K.outdoor({ skyTop: '#192c4d', skyBottom: '#e5b880', grass: 0x3b6e94 }); // Coastal ocean surface
-    sc.add(box(7.5, 0.5, 7.5, 0x62666e, -3.5, 0.25, -1.5)); // Concrete Cape pad island
-    sc.add(box(1.1, 7.2, 1.1, 0x9e382e, -5.0, 3.85, -1.5)); // Red gantry tower
-    const rk = H.rocketModel({ r: 0.55, h1: 4.5, h2: 2.2, bodyCol: 0xf4f2eb, interCol: 0x1a1c22, plume: true });
-    rk.position.set(-3.5, 0.5, -1.5); sc.add(rk);
-    const junk = box(1.3, 0.9, 1.3, 0xd4aa42, 3.8, 0.25, -1.0); sc.add(junk);
-    H.put(sc, K.label('SPLASHED & LOST', 1.15, '#ff8e7a'), 3.8, 1.65, -1.0);
+    const sc = K.outdoor({ skyTop: '#16284d', skyBottom: '#e5b880', grass: 0x1c5c8f });
+    const waves = H.oceanWaves(sc, 2, 0x1e5c8c, 12);
+    sc.add(box(9.0, 0.75, 8.0, 0x5c6470, -4.0, 0.38, -1.5)); // Concrete Cape concrete flame trench pad
+    sc.add(box(4.2, 0.5, 4.2, 0x454c59, -4.0, 0.9, -1.5));
+    H.put(sc, H.gantryTower(7.6, 0xa8382c), -5.6, 0.75, -1.5); // Red Apollo LUT gantry
+    // Twin glowing floodlight towers & coastal dunes
+    [-8.2, -0.2].forEach(lx => {
+      sc.add(cyl(0.08, 0.12, 3.2, 0x3b4454, lx, 1.6, 1.5, 8));
+      sc.add(box(0.85, 0.35, 0.18, 0xfff0c4, lx, 3.2, 1.5, { emissive: 0xffd275, emissiveIntensity: 1.5 }));
+    });
+    const rk = H.rocketModel({ r: 0.56, h1: 4.4, h2: 2.2, saturn: true, plume: true, nNozzles: 5 });
+    rk.position.set(-4.0, 1.15, -1.5); sc.add(rk);
+    const junk = cyl(0.55, 0.58, 2.2, 0xf2efe6, 3.8, 2.2, -1.0, 12); junk.rotation.z = 0.55; sc.add(junk);
+    const splash = cyl(1.4, 1.8, 0.16, 0xe8f4fc, 3.8, 0.2, -1.0, 14); sc.add(splash);
+    H.put(sc, K.label('S-IC STAGE SPLASHED', 1.1, '#ff9885'), 3.8, 2.4, -1.0);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      rk.position.y = 0.5 + smooth(k) * 5.8;
-      rk.flame.scale.setScalar(0.85 + 0.2 * Math.sin(t * 20));
-      junk.position.y = lerp(3.4, -0.1, clamp((k - 0.4) * 2.5, 0, 1));
-      K.dolly(cam, k, [-2.5, 3.4, 11.2], [2.0, 4.4, 10.6], [0, 3.2, -1.2]);
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2.2 + i) * 0.06; });
+      rk.position.y = 1.15 + smooth(k) * 6.5;
+      rk.flame.scale.setScalar(0.88 + 0.2 * Math.sin(t * 22));
+      junk.position.y = lerp(3.8, -0.35, clamp((k - 0.35) * 2.2, 0, 1));
+      splash.visible = k > 0.55; splash.scale.setScalar(0.6 + (k - 0.55) * 2.4);
+      K.dolly(cam, k, [-3.0, 3.8, 12.0], [2.4, 4.6, 11.2], [0, 3.2, -1.4]);
     } };
   });
 
-  // S02 (b 2..8): Buying a $400M 747 London -> Atlantic Dump Analogy
-  K.reg('S02', { leftLabel: 'AIRLINE ANALOGY', rightLabel: 'ABSURDITY', value: '$400M JETLINER', status: 'SUNK AFTER 1 FLIGHT', statusColor: '#ff7a66', sub: '50 YEARS OF SPACE MODEL' }, K => {
-    const sc = K.outdoor({ skyTop: '#5690cc', skyBottom: '#e5dfd0', grass: 0x2d6491 });
-    sc.add(box(14, 0.35, 8.0, 0x454952, -5.0, 0.18, 0)); // Runway cliff above blue English Channel
-    H.put(sc, H.skyscraper({ w: 5.5, h: 4.2, d: 3.5, wall: '#d8d4c8', trim: 0x4a5568, seed: 21, signText: 'AIRPORT TERMINAL', setback: false }), -7.5, 0.35, -3.5);
-    // Low-poly white & blue 747 Jetliner sliding smoothly off runway end into Channel water!
-    const jet = new THREE.Group();
-    const fuse = cyl(0.45, 0.42, 4.8, 0xf7f5ef, 0, 0, 0, 12); fuse.rotation.z = Math.PI / 2; jet.add(fuse);
-    jet.add(box(0.8, 0.1, 4.4, 0x2f6fb8, 0, -0.05, 0)); // Swept wings
-    jet.add(box(0.65, 0.95, 0.12, 0x2f6fb8, -2.0, 0.65, 0)); // Tail fin
-    jet.position.set(-5.0, 0.85, 0.5); sc.add(jet);
+  // S02 (b 2..8): Detailed Airport Terminal, Runway Lights, 4-Engine Boeing 747 Hump + English Channel Sinking
+  K.reg('S02', { leftLabel: 'AIRLINE ANALOGY', rightLabel: 'ABSURDITY', value: '$400M 747', status: 'SUNK AFTER 1 FLIGHT', statusColor: '#ff7a66', sub: 'NEW YORK -> LONDON -> OCEAN DUMP' }, K => {
+    const sc = K.outdoor({ skyTop: '#4c86c4', skyBottom: '#e5dfd0', grass: 0x225a88 });
+    const waves = H.oceanWaves(sc, 3, 0x1e5c8c, 12);
+    sc.add(box(14, 0.55, 8.5, 0x454952, -5.2, 0.28, 0)); // Elevated tarmac runway cliff
+    for (let lx = -11; lx <= 1.2; lx += 1.6) {
+      sc.add(box(0.22, 0.08, 0.22, 0xffe49c, lx, 0.58, 2.6, { emissive: 0xffc660, emissiveIntensity: 1.5 }));
+      sc.add(box(0.22, 0.08, 0.22, 0xffe49c, lx, 0.58, -2.6, { emissive: 0xffc660, emissiveIntensity: 1.5 }));
+    }
+    H.put(sc, H.skyscraper({ w: 6.2, h: 4.5, d: 3.6, wall: '#d8d4c8', trim: 0x3b4859, seed: 21, awning: 0x264b73, signText: 'LONDON TERMINAL', setback: false }), -7.2, 0.55, -5.0);
+    // Airport fuel truck & baggage tug driving near gate
+    const tug = K.car(0xe6b422); tug.scale.setScalar(0.55); tug.position.set(-4.5, 0.55, -2.8); tug.rotation.y = Math.PI / 2; sc.add(tug);
+    const jet = H.boeing747(1.05); jet.position.set(-4.8, 1.35, 0.5); sc.add(jet);
+    // Orange emergency evacuation slide deploying & water foam splash!
+    const slide = box(0.45, 0.08, 1.6, 0xff9438, 0.8, 0.65, 1.35); slide.rotation.x = 0.55; slide.visible = false; sc.add(slide);
+    const foam = cyl(1.8, 2.4, 0.18, 0xe8f4fc, 4.2, 0.15, 0.5, 16); sc.add(foam);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      const dive = H.sseg(k, 0.35, 0.85);
-      jet.position.x = lerp(-6.0, 4.2, smooth(k));
-      jet.position.y = lerp(0.95, 2.2, smooth(clamp(k * 2.4, 0, 1))) - dive * 2.35;
-      jet.rotation.z = -dive * 0.42;
-      K.dolly(cam, k, [-3.8, 3.2, 9.8], [3.2, 2.8, 9.4], [lerp(-3, 3, smooth(k)), 1.5, 0]);
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
+      const dive = H.sseg(k, 0.42, 0.88);
+      jet.position.x = lerp(-5.5, 4.4, smooth(k));
+      jet.position.y = lerp(1.35, 2.35, smooth(clamp(k * 2.2, 0, 1))) - dive * 2.85;
+      jet.rotation.z = -dive * 0.48;
+      slide.visible = k > 0.35 && k < 0.62;
+      foam.visible = dive > 0.45; foam.scale.setScalar(0.5 + dive * 1.4);
+      K.dolly(cam, k, [-4.0, 3.4, 10.6], [3.6, 3.0, 10.2], [lerp(-2.5, 3.0, smooth(k)), 1.6, 0]);
     } };
   });
 
-  // S03 (b 9..12): Saturn V / Ariane / Atlas / Delta / Soyuz — Expendable Global Fleet
-  K.reg('S03', { leftLabel: 'GLOBAL FLEET', rightLabel: 'FATE', value: '5 EXPENDABLES', status: 'BURN OR SLAM IN SEA', statusColor: '#ff7a66', sub: 'SATURN • ARIANE • ATLAS • DELTA • SOYUZ' }, K => {
-    const sc = K.outdoor({ skyTop: '#162442', skyBottom: '#c9a679', grass: 0x364a63 });
-    const specs = [[-5.6, 0xf2efe6, 'SATURN'], [-2.8, 0xdde4f0, 'ARIANE'], [0, 0xb8c2cf, 'ATLAS'], [2.8, 0xe08f45, 'DELTA'], [5.6, 0x4f7852, 'SOYUZ']];
-    const rockets = specs.map(([x, col, nm], i) => {
-      sc.add(box(1.8, 0.4, 1.8, 0x454c59, x, 0.2, -1.5));
-      const rk = H.rocketModel({ r: 0.36, h1: 3.6 + (i === 0 ? 1.0 : 0), h2: 1.5, bodyCol: col, plume: true });
-      rk.position.set(x, 0.4, -1.5); sc.add(rk);
-      H.put(sc, K.label(nm, 0.9, '#ffe07d'), x, 0.85, 0.4);
+  // S03 (b 9..12): Saturn V / Ariane / Atlas / Delta / Soyuz Lifting Off Detailed Pad Lineup & Falling
+  K.reg('S03', { leftLabel: '50-YR FLEET', rightLabel: 'FATE', value: '5 EXPENDABLES', status: 'BURN OR SLAM IN SEA', statusColor: '#ff7a66', sub: 'SATURN • ARIANE • ATLAS • DELTA • SOYUZ' }, K => {
+    const sc = K.outdoor({ skyTop: '#12203b', skyBottom: '#d99e68', grass: 0x264d73 });
+    const waves = H.oceanWaves(sc, 3, 0x1e5c8c, 10);
+    const specs = [
+      [-6.0, 0xf2efe6, 'SATURN V', true],
+      [-3.0, 0xdde4f0, 'ARIANE 5', false],
+      [0, 0xb8c2cf, 'ATLAS V', false],
+      [3.0, 0xe08f45, 'DELTA IV', false],
+      [6.0, 0x4f7852, 'SOYUZ', false]
+    ];
+    const rockets = specs.map(([x, col, nm, sat], i) => {
+      sc.add(box(2.0, 0.45, 2.0, 0x454c59, x, 0.22, -1.8));
+      H.put(sc, H.gantryTower(4.8, 0x5c6470), x - 1.15, 0.45, -1.8);
+      const rk = H.rocketModel({ r: 0.35, h1: 3.4, h2: 1.5, bodyCol: col, saturn: sat, plume: true });
+      rk.position.set(x, 0.45, -1.8); sc.add(rk);
+      H.put(sc, K.label(nm, 0.9, '#ffe07d'), x, 0.8, 0.25);
       return rk;
     });
     const cam = K.camera(40);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       rockets.forEach((rk, i) => {
-        const up = clamp(k * 1.4 - i * 0.06, 0, 1);
-        rk.position.y = up < 0.65 ? 0.4 + up * 9.0 : lerp(6.2, 0.2, (up - 0.65) * 2.8);
-        rk.rotation.z = up > 0.65 ? (up - 0.65) * 2.4 : 0;
+        const up = clamp(k * 1.38 - i * 0.06, 0, 1);
+        rk.position.y = up < 0.62 ? 0.45 + up * 8.5 : lerp(5.7, 0.1, (up - 0.62) * 2.6);
+        rk.rotation.z = up > 0.62 ? (up - 0.62) * 2.5 : 0;
       });
-      K.dolly(cam, k, [-4.5, 3.6, 11.5], [4.2, 4.2, 11.2], [0, 3.0, -1.5]);
+      K.dolly(cam, k, [-4.8, 3.8, 12.2], [4.5, 4.4, 11.8], [0, 2.8, -1.8]);
     } };
   });
 
-  // S04 (b 13..18): Space Shuttle Hangar (20,000 Techs Inspecting Tiles) + $18K -> $54K/kg Cost Board
+  // S04 (b 13..18): Enclosed High-Bay Shuttle OPF Hangar + Delta-Winged Orbiter + Scaffolding + $54K/kg Graph
   K.reg('S04', { leftLabel: 'ORBIT COST / KG', rightLabel: 'SPACE SHUTTLE', value: '$18K — $54K/KG', status: '$1.5B PER FLIGHT', statusColor: '#ff7a66', sub: '20,000 TECHS INSPECTING TILES' }, K => {
     const bt = H.meta('S04').beats;
-    const sc = K.indoor({ wall: 0xd9d2c2, floor: 0x5c6470, window: false });
-    sc.background = new THREE.Color(0x28303d);
-    // Winged White-Black Tile Orbiter resting inside maintenance gantry + tiny technician crew!
-    sc.add(box(4.8, 0.75, 1.3, 0xf2efe6, -1.8, 1.4, -0.4));
-    sc.add(box(2.4, 0.14, 4.2, 0x22252c, -2.0, 1.1, -0.4)); // Delta thermal wings!
-    sc.add(box(0.95, 1.3, 0.14, 0xf2efe6, -3.7, 2.35, -0.4));
-    for (let i = 0; i < 8; i++) {
-      const tech = K.person({ shirt: 0x2f75b8, pants: 0x262a34, hair: 0x362418 });
-      tech.scale.setScalar(0.65); tech.position.set(-4.0 + (i % 4) * 1.4, 0, i < 4 ? 1.5 : -2.2);
-      sc.add(tech);
+    const sc = K.indoor({ wall: 0x3b4454, floor: 0x525864, window: false });
+    sc.background = new THREE.Color(0x202736);
+    H.hangarShell(sc, { wall: 0x3b4454, floor: 0x525864, crane: true });
+    // Winged Shuttle Orbiter elevated on hydraulic jacks inside steel maintenance platforms!
+    const sh = H.shuttleOrbiter(1.05); sh.position.set(-2.5, 0.85, -0.5); sh.rotation.y = 0.42; sc.add(sh);
+    sc.add(box(4.4, 0.14, 0.8, 0xd49626, -2.5, 1.35, 1.3)); // Catwalk platform
+    [-4.2, -0.8].forEach(sx => sc.add(box(0.18, 1.4, 0.6, 0x3b424d, sx, 0.7, 1.3)));
+    const techs = [];
+    for (let i = 0; i < 10; i++) {
+      const tk = K.person({ shirt: i % 2 ? 0x2f75b8 : 0xf2efe6, pants: 0x222630, hair: [0x2a1d14, 0x5c3e24, 0xb08a4a][i % 3] });
+      tk.scale.setScalar(0.62);
+      tk.position.set(-4.5 + (i % 5) * 1.15, i < 5 ? 0 : 1.42, i < 5 ? 2.1 : 1.3);
+      tk.rotation.y = Math.PI; sc.add(tk); techs.push(tk);
     }
-    const cb = H.chartBoard({ w: 5.8, h: 3.8, title: 'COST PER KG TO ORBIT (2000)', yLabels: ['$0', '$18K', '$36K', '$54K'], xLabels: ['EXPENDABLE', 'SHUTTLE'], bg: '#162030' });
-    cb.position.set(3.4, 2.5, -2.2); sc.add(cb);
-    const bar2 = box(0.95, 2.6, 0.95, 0xff7a66, 4.3, 1.3, 0.2); sc.add(bar2);
-    H.put(sc, K.label('$54,500/KG', 1.1, '#ff9885'), 4.3, 4.3, 0.2);
+    const cb = H.chartBoard({ w: 5.6, h: 3.8, title: 'COST PER KG (2000)', yLabels: ['$0', '$18K', '$36K', '$54K'], xLabels: ['EXPENDABLE', 'SHUTTLE'], bg: '#162030' });
+    cb.position.set(3.6, 2.55, -2.2); sc.add(cb);
+    sc.add(box(0.9, 1.25, 0.9, 0x5fa4e6, 2.6, 0.62, 0.2));
+    H.put(sc, K.label('$18K', 0.9, '#8ce0ff'), 2.6, 1.7, 0.2);
+    const bar2 = box(0.95, 2.8, 0.95, 0xff7a66, 4.5, 1.4, 0.2); sc.add(bar2);
+    H.put(sc, K.label('$54,500/KG', 1.05, '#ff9885'), 4.5, 3.8, 0.2);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      techs.forEach((tk, i) => K.idle(tk, t + i));
       const rise = bt[3] ? H.sseg(t, bt[2].t0, bt[3].t1) : k;
-      bar2.scale.y = 0.2 + rise * 1.25; bar2.position.y = (2.6 * bar2.scale.y) / 2;
-      K.dolly(cam, k, [-3.4, 2.8, 7.6], [2.4, 2.8, 7.4], [0.4, 1.85, -1.0]);
+      bar2.scale.y = 0.2 + rise * 1.05; bar2.position.y = (2.8 * bar2.scale.y) / 2;
+      K.dolly(cam, k, [-3.4, 2.9, 8.2], [2.8, 2.9, 8.0], [0.4, 1.9, -1.0]);
     } };
   });
 
-  // S05 (b 19..23): Tiny El Segundo Warehouse Concept — Tail-First Grid Fins & Legs Vertical Recovery
+  // S05 (b 19..23): El Segundo Warehouse Garage Workshop — Rich Desks, Engineers, Whiteboard & Tail-First Rocket Hologram
   K.reg('S05', { leftLabel: 'EL SEGUNDO', rightLabel: 'WILD IDEA', value: 'RETURN & LAND', status: 'REUSABLE BOOSTER', statusColor: '#6de39b', sub: 'GRID FINS • CARBON LEGS • RE-IGNITION' }, K => {
-    const sc = K.indoor({ wall: 0xdfd4bf, floor: 0x6b6760, window: true });
-    H.dressRoom(sc, { seed: 51, artText: 'WHAT IF IT LIVED?', rugColor: 0x28384d });
-    const dsk = H.officeDesk({ w: 2.5, d: 1.2, seed: 52, soda: false }); dsk.position.set(-2.6, 0, -0.5); sc.add(dsk);
-    // Live holographic concept pad on right demonstrating 20-story cylinder dropping backward & touching down gently!
-    sc.add(cyl(1.8, 2.0, 0.22, 0x3b4454, 1.8, 0.11, -0.2, 16));
-    const demo = H.rocketModel({ r: 0.34, h1: 3.4, h2: 0, legs: true, fins: true, plume: true });
-    demo.position.set(1.8, 4.0, -0.2); sc.add(demo);
-    const eng = K.person({ shirt: 0x3b6e9c, hair: 0x2d1f16 }); eng.position.set(-1.1, 0, 0.6); eng.rotation.y = 1.2; sc.add(eng);
+    const sc = K.indoor({ wall: 0xd9ceba, floor: 0x5c5852, window: true });
+    H.dressRoom(sc, { seed: 51, artText: 'PROJECT FALCON • RECOVERY', rugColor: 0x26384d });
+    H.put(sc, H.officeDesk({ w: 2.6, d: 1.3, seed: 52, vintage: false, soda: true }), -2.6, 0, -0.6);
+    sc.add(box(1.4, 1.2, 0.75, 0x7a4a26, -0.2, 0.6, -2.5)); // Workbench with tools
+    sc.add(cyl(1.8, 2.0, 0.22, 0x3b4454, 2.0, 0.11, -0.2, 16));
+    const demo = H.rocketModel({ r: 0.36, h1: 3.4, h2: 0, legs: true, fins: true, plume: true });
+    demo.position.set(2.0, 4.0, -0.2); sc.add(demo);
+    const e1 = K.person({ shirt: 0x3b6e9c, hair: 0x2d1f16 }); e1.position.set(-1.1, 0, 0.7); e1.rotation.y = 1.2; sc.add(e1);
+    const e2 = K.person({ shirt: 0xc2923d, hair: 0x5c3e24 }); e2.position.set(0.3, 0, 1.1); e2.rotation.y = 0.8; sc.add(e2);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
+      K.idle(e1, t); K.idle(e2, t + 1.5);
       const desc = H.sseg(k, 0.15, 0.85);
       demo.position.y = lerp(4.8, 0.45, desc);
       demo.flame.visible = desc > 0.25 && desc < 0.96;
@@ -675,76 +854,82 @@
     } };
   });
 
-  // S06 (b 24..29): Congressional Skeptics & Legacy Aerospace Mocking Reusability
+  // S06 (b 24..29): Congressional Skeptics Chamber & Critics' Warning Board
   K.reg('S06', { leftLabel: 'ESTABLISHMENT', rightLabel: 'VERDICT', value: 'MOCKED IDEA', status: 'CONGRESS TESTIMONY', statusColor: '#ff7a66', sub: 'PAYLOAD LOSS • SHOCKWAVES • BANKRUPTCY' }, K => {
     const sc = K.indoor({ wall: 0xc9b99b, floor: 0x694224, window: false });
     sc.background = new THREE.Color(0x2e261f);
-    for (let x = -4.5; x <= 4.5; x += 3) sc.add(cyl(0.3, 0.34, 4.6, 0xede5d4, x, 2.3, -3.7, 10));
-    sc.add(box(7.4, 1.35, 1.2, 0x5c3418, 0, 0.68, -2.5));
+    for (let x = -4.5; x <= 4.5; x += 3) sc.add(cyl(0.3, 0.34, 4.8, 0xede5d4, x, 2.4, -3.7, 10));
+    sc.add(box(7.6, 1.35, 1.2, 0x5c3418, 0, 0.68, -2.5));
     for (let i = -2; i <= 2; i++) {
       const gen = H.accessory(K.person({ shirt: 0x262d3d, hair: 0xb8b2a6 }), { glasses: true, tie: 0x7d2626 });
       K.sit(gen); gen.position.set(i * 1.4, 0.38, -2.5); sc.add(gen);
+      sc.add(box(0.55, 0.04, 0.4, 0xfaf3df, i * 1.4, 1.37, -2.2)); // Testimony folders on bench
     }
-    const cb = H.chartBoard({ w: 5.2, h: 2.5, title: 'CRITICS CLAIM: IMPOSSIBLE', yLabels: [], xLabels: ['MASS', 'MACH 5', 'COST'], bg: '#381616' });
-    cb.position.set(0, 2.75, -3.6); sc.add(cb);
+    const cb = H.chartBoard({ w: 5.4, h: 2.5, title: 'CRITICS CLAIM: IMPOSSIBLE', yLabels: [], xLabels: ['MASS', 'MACH 5', 'COST'], bg: '#381616' });
+    cb.position.set(0, 2.7, -3.6); sc.add(cb);
+    const witness = H.officeDesk({ w: 2.4, d: 1.0, seed: 61, soda: false }); witness.position.set(0, 0, 0.6); sc.add(witness);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.2, 2.6, 6.2], [2.2, 2.4, 6.0], [0, 1.85, -1.6]);
+      K.dolly(cam, k, [-2.4, 2.7, 6.4], [2.4, 2.5, 6.2], [0, 1.85, -1.6]);
     } };
   });
 
-  // S07 (b 30..34): 2024–2026 Orbital Mastery (>80% Mass & Mechazilla Chopstick Tease)
+  // S07 (b 30..34): 2024–2026 Orbital Mastery (>80% Mass Satellites + Lattice Mechazilla Tower Catching Super Heavy)
   K.reg('S07', { leftLabel: '15 YEARS LATER', rightLabel: 'GLOBAL SHARE', value: '>80% TO ORBIT', status: 'CHOPSTICK CATCH', statusColor: '#e8c56a', sub: '20+ FLIGHTS PER BOOSTER' }, K => {
     const sc = K.space({ stars: 1600, seed: 71 });
-    const earth = K.planet({ radius: 2.6, seed: 72, atmosphere: 0x7ab4ff }); earth.position.set(-2.2, 0.6, -2.5); sc.add(earth);
+    const earth = K.planet({ radius: 2.6, seed: 72, atmosphere: 0x7ab4ff }); earth.position.set(-2.3, 0.6, -2.5); sc.add(earth);
+    const sats = [];
     for (let i = 0; i < 8; i++) {
-      const st = box(0.28, 0.14, 0.45, 0xe8c56a, -2.2 + Math.cos(i) * 3.4, 0.6 + Math.sin(i * 1.4) * 1.8, -2.5 + Math.sin(i) * 2.2);
-      sc.add(st);
+      const s = H.satelliteModel(0.45);
+      s.position.set(-2.3 + Math.cos(i) * 3.4, 0.6 + Math.sin(i * 1.4) * 1.7, -2.5 + Math.sin(i) * 2.2);
+      sc.add(s); sats.push(s);
     }
-    // Right foreground miniature Mechazilla tower closing mechanical arms around steel booster!
-    sc.add(box(1.1, 5.4, 1.1, 0x2a303b, 3.4, 1.2, 0));
-    const armL = box(2.0, 0.24, 0.24, 0x4d5563, 2.3, 3.2, 0.4); sc.add(armL);
-    const armR = box(2.0, 0.24, 0.24, 0x4d5563, 2.3, 3.2, -0.4); sc.add(armR);
-    const sh = H.rocketModel({ r: 0.4, h1: 3.6, h2: 0, steel: true, bodyCol: 0xcbd2dc, plume: true });
-    sh.position.set(1.6, 1.2, 0); sc.add(sh);
+    // Lattice Mechazilla Tower + Super Heavy Steel Booster
+    H.put(sc, H.gantryTower(6.4, 0x3b4454), 3.4, -1.2, 0);
+    const armL = box(2.1, 0.24, 0.24, 0x5c6470, 2.2, 3.2, 0.45); sc.add(armL);
+    const armR = box(2.1, 0.24, 0.24, 0x5c6470, 2.2, 3.2, -0.45); sc.add(armR);
+    const sh = H.rocketModel({ r: 0.42, h1: 3.8, h2: 0, steel: true, bodyCol: 0xd0d6de, fins: true, plume: true });
+    sh.position.set(1.5, 1.2, 0); sc.add(sh);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       earth.rotation.y = t * 0.18;
+      sats.forEach((s, i) => { s.rotation.y = t + i; });
       sh.position.y = lerp(3.4, 0.85, smooth(clamp(k * 1.5, 0, 1)));
-      armL.position.z = lerp(0.95, 0.36, smooth(clamp((k - 0.3) * 2.5, 0, 1)));
+      armL.position.z = lerp(0.95, 0.4, smooth(clamp((k - 0.3) * 2.5, 0, 1)));
       armR.position.z = -armL.position.z;
       K.dolly(cam, k, [-2.4, 2.6, 9.2], [2.4, 2.6, 8.8], [0.4, 1.8, -1.0]);
     } };
   });
 
-  // S08 (b 35..39): The Hidden 4-Part Story Gallery (Moscow -> Coral Reef -> 2% Math -> Economic Trap)
+  // S08 (b 35..39): Sunlit Colonnade Museum Rotunda — 4 Chapters (Moscow, Kwajalein Coral Reef, 2% Ledger, Factory Paradox)
   K.reg('S08', { leftLabel: 'HIDDEN REASONS', rightLabel: 'CHAPTERS', value: '4 TURNING POINTS', status: 'PHYSICS + ECONOMICS', statusColor: '#e8c56a', sub: 'MOSCOW • OMELEK • MATH • TRAP' }, K => {
-    const sc = K.indoor({ wall: 0x161d2e, floor: 0x262d3d, window: false });
-    sc.background = new THREE.Color(0x0f1422);
-    const items = [
-      [-6.0, 0xd9483b, 'MOSCOW PRIDE'],
-      [-2.0, 0x45b8d9, 'PACIFIC REEF'],
-      [2.0, 0xe8c56a, '2% RAW METAL'],
-      [6.0, 0x5ee09a, 'FACTORY TRAP']
-    ];
+    const sc = K.outdoor({ skyTop: '#243a61', skyBottom: '#e5d4b3', grass: 0x5c8f4a });
+    sc.add(box(24, 0.35, 7.5, 0xd8cbb2, 0, 0.18, -0.5));
+    for (let x = -9; x <= 9; x += 4.5) {
+      sc.add(cyl(0.26, 0.32, 4.8, 0xede5d4, x, 2.55, -3.5, 10));
+      sc.add(K.tree(x + 2, -6.5, 1.3, 80 + Math.abs(x)));
+    }
+    const items = [[-6.0, 0xd9483b, 'MOSCOW PRIDE'], [-2.0, 0x3b8ce0, 'PACIFIC REEF'], [2.0, 0xe8c56a, '2% RAW METAL'], [6.0, 0x5ee09a, 'FACTORY TRAP']];
     items.forEach(([x, col, tx], i) => {
-      sc.add(cyl(0.85, 0.95, 0.8, 0x3b4454, x, 0.4, -0.5, 14));
-      sc.add(box(0.85, 1.3, 0.85, col, x, 1.55, -0.5, { emissive: col, emissiveIntensity: 0.3 }));
-      H.put(sc, K.label(tx, 0.95, '#f3ead8'), x, 2.75, -0.5);
+      sc.add(cyl(0.85, 0.95, 0.8, 0x454c59, x, 0.6, -0.5, 14));
+      if (i === 1) sc.add(H.palmTree(x, -0.5, 0.45, 88)).position.y = 1.0;
+      else if (i === 3) H.put(sc, H.satelliteModel(0.55), x, 1.4, -0.5);
+      else sc.add(box(0.8, 1.2, 0.8, col, x, 1.6, -0.5, { emissive: col, emissiveIntensity: 0.28 }));
+      H.put(sc, K.label(tx, 0.95, '#f3ead8'), x, 2.9, -0.5);
     });
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       const cx = lerp(-5.5, 5.5, smooth(k));
-      cam.position.set(cx, 2.5, 6.2); cam.lookAt(cx + 0.3, 1.6, -0.5);
+      cam.position.set(cx, 2.55, 6.4); cam.lookAt(cx + 0.3, 1.7, -0.5);
     } };
   });
 
-  // S09 (b 40..47): 2001 California Computer Desk — Clicking NASA Website ("No Mars Timeline")
+  // S09 (b 40..47): 2001 California Study — Web Browser NASA Schedule ("NO TIMELINE"), Palm Trees Outside Window
   K.reg('S09', { leftLabel: 'CALIFORNIA • 2001', rightLabel: 'SEARCH', value: 'NASA WEBSITE', status: 'NO MARS TIMELINE', statusColor: '#ff7a66', sub: 'NO SCHEDULE • NO BUDGET' }, K => {
     const sc = K.indoor({ wall: 0xdfd0b4, floor: 0x7d4e2a, window: true });
-    H.dressRoom(sc, { seed: 91, artText: 'MARS MISSION SCHEDULE?', rugColor: 0x2b3e59 });
-    const dsk = H.officeDesk({ w: 2.8, d: 1.4, seed: 92, vintage: false, soda: false }); dsk.position.set(0, 0, -0.5); sc.add(dsk);
-    // Glowing retro CRT computer monitor right on desk center showing "404 NO MARS DATE"
+    H.dressRoom(sc, { seed: 91, artText: 'MARS TIMELINE SEARCH', rugColor: 0x2b3e59 });
+    sc.add(H.palmTree(4.5, -6.2, 1.35, 93)); // Visible California palm outside sunny window!
+    const dsk = H.officeDesk({ w: 2.8, d: 1.4, seed: 92, vintage: false, soda: true }); dsk.position.set(0, 0, -0.5); sc.add(dsk);
     sc.add(box(0.85, 0.72, 0.6, 0xd8d2c2, 0, 1.2, -0.5));
     const scr = K.sign('MARS PLAN: NONE', 0.72, 0.52, { bg: '#0c1f38', color: '#ff8570', font: '800 58px Inter, monospace' });
     scr.position.set(0, 1.22, -0.19); sc.add(scr);
@@ -756,195 +941,246 @@
     } };
   });
 
-  // S10 (b 48..52): Mars Oasis Concept — Tiny Glass Dome & Green Plant Sprouting in Red Martian Soil
+  // S10 (b 48..52): Mars Oasis — Detailed Red Crater Landscape, Lander Struts, Terrarium Dome & Glowing Green Plant
   K.reg('S10', { leftLabel: 'CONCEPT • 2001', rightLabel: 'PROJECT', value: 'MARS OASIS', status: 'LIFE ON RED SOIL', statusColor: '#6de39b', sub: 'INSPIRE PUBLIC BUDGET' }, K => {
     const sc = K.outdoor({ skyTop: '#24161a', skyBottom: '#c96b45', fog: 0xa65336, fogNear: 12, fogFar: 55, grass: 0x9c482e });
     sc.add(K.mountain(-8, -10, 1.4, 0x7d3522)); sc.add(K.mountain(8, -11, 1.5, 0x8a3d27));
-    // Pressurized octagonal greenhouse landing module + glowing green plant sprout inside!
-    sc.add(cyl(1.4, 1.6, 0.5, 0xd8d2c2, 0, 0.25, -0.5, 8));
-    sc.add(cyl(0.06, 0.08, 0.9, 0x3b8f3a, 0, 0.85, -0.5, 6));
-    sc.add(ball(0.28, 0x5ee09a, -0.22, 1.25, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.7 }));
-    sc.add(ball(0.28, 0x5ee09a, 0.22, 1.35, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.7 }));
-    const dome = mesh(new THREE.SphereGeometry(1.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xa8e0ff, { transparent: true, opacity: 0.35 }), 0, 0.5, -0.5);
-    sc.add(dome);
+    [[-3.2, 1.2], [3.5, 0.8], [-2.1, -2.5], [4.2, -2.8]].forEach(([rx, rz], i) => sc.add(ball(0.4 + (i % 2) * 0.25, 0x75321e, rx, 0.2, rz)));
+    // Octagonal lander frame + legs + camera mast beaming Mars photo home!
+    sc.add(cyl(1.4, 1.6, 0.45, 0xd8d2c2, 0, 0.42, -0.5, 8));
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + 0.4;
+      sc.add(box(0.12, 0.55, 0.12, 0x454d59, Math.cos(a) * 1.6, 0.25, -0.5 + Math.sin(a) * 1.6));
+    }
+    sc.add(box(0.85, 0.85, 0.85, 0x5c2e1c, 0, 0.55, -0.5)); // Martian red soil tray
+    sc.add(cyl(0.06, 0.08, 0.85, 0x3b8f3a, 0, 1.05, -0.5, 6));
+    sc.add(ball(0.28, 0x5ee09a, -0.22, 1.45, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.8 }));
+    sc.add(ball(0.28, 0x5ee09a, 0.22, 1.55, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.8 }));
+    sc.add(mesh(new THREE.SphereGeometry(1.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xa8e0ff, { transparent: true, opacity: 0.35 }), 0, 0.65, -0.5));
+    // Camera mast snapping photo!
+    sc.add(cyl(0.05, 0.05, 1.1, 0xd4aa42, 1.25, 1.1, -0.5, 6));
+    sc.add(box(0.25, 0.2, 0.22, 0x262930, 1.25, 1.7, -0.5));
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.5, 2.2, 5.2], [2.2, 2.0, 4.8], [0, 1.0, -0.5]);
+      K.dolly(cam, k, [-2.5, 2.2, 5.2], [2.2, 2.0, 4.8], [0, 1.15, -0.5]);
     } };
   });
 
-  // S11 (b 53..56): $50M+ American Delta/Atlas Launch Price Shock
+  // S11 (b 53..56): Aerospace Sales Showroom — Towering Delta II / Atlas Rocket Model vs Tiny Mars Greenhouse
   K.reg('S11', { leftLabel: 'US ROCKET QUOTE', rightLabel: 'PRICE TAG', value: '$50M+ ONE-WAY', status: 'TOO EXPENSIVE', statusColor: '#ff7a66', sub: 'FOR A SINGLE TINY GREENHOUSE' }, K => {
-    const sc = K.indoor({ wall: 0x1e2536, floor: 0x323847, window: false });
-    sc.background = new THREE.Color(0x131824);
-    sc.add(box(1.6, 4.4, 1.6, 0xff7a66, -2.0, 2.2, -0.5));
-    H.put(sc, K.label('$50M+ DELTA/ATLAS', 1.25, '#ff9885'), -2.0, 4.95, -0.5);
-    sc.add(box(1.2, 0.55, 1.2, 0x5ee09a, 2.2, 0.28, -0.5));
-    H.put(sc, K.label('TINY PAYLOAD', 1.05, '#9bffc4'), 2.2, 1.2, -0.5);
+    const sc = K.indoor({ wall: 0x263245, floor: 0x454a54, window: false });
+    sc.background = new THREE.Color(0x161c2b);
+    H.hangarShell(sc, { wall: 0x2b364a, floor: 0x3b424d, crane: false });
+    H.dressRoom(sc, { seed: 111, artText: 'COMMERCIAL LAUNCH CATALOG', rugColor: 0x22304a, extraBooks: false });
+    sc.add(box(2.2, 0.5, 2.2, 0x454d59, -2.4, 0.25, -0.5));
+    H.put(sc, H.rocketModel({ r: 0.45, h1: 3.8, h2: 1.4, bodyCol: 0x5fa4e6 }), -2.4, 0.5, -0.5);
+    H.put(sc, K.label('$50M+ DELTA/ATLAS', 1.2, '#ff9885'), -2.4, 6.2, -0.5);
+    // Tiny greenhouse on right pedestal + shocked entrepreneur!
+    sc.add(cyl(1.1, 1.2, 0.7, 0x3b4454, 2.4, 0.35, -0.5, 14));
+    sc.add(mesh(new THREE.SphereGeometry(0.65, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0x5ee09a, { transparent: true, opacity: 0.55 }), 2.4, 0.7, -0.5));
+    H.put(sc, K.label('TINY GREENHOUSE', 1.0, '#9bffc4'), 2.4, 2.0, -0.5);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.5, 2.9, 8.2], [2.4, 2.8, 7.8], [0, 2.2, -0.5]);
+      K.dolly(cam, k, [-2.8, 3.0, 9.2], [2.6, 2.8, 8.8], [0, 2.3, -0.5]);
     } };
   });
 
-  // S12 (b 57..67): Oct 2001 & Feb 2002 Moscow — Kremlin Banquet Table, Generals, Vodka & $21M ICBM Quote
+  // S12 (b 57..67): Oct 2001 & Feb 2002 Moscow — Kremlin Onion Spires Outside Window, Banquet Table & $21M ICBM
   K.reg('S12', { leftLabel: 'MOSCOW • 2001–02', rightLabel: 'QUOTE', value: '$21M+ ICBM', status: 'MEETING DISASTER', statusColor: '#ff7a66', sub: 'INSULTED BY SOVIET CHIEFS' }, K => {
     const sc = K.indoor({ wall: 0x6e2424, floor: 0x5c361e, window: true });
     H.dressRoom(sc, { seed: 121, artText: 'KOSMOTRAS MOSCOW', rugColor: 0x4d1818, extraBooks: false });
-    const bt = K.table({ w: 4.8, d: 1.4, h: 0.8, color: 0x4b2814 }); bt.position.set(0, 0, -0.5); sc.add(bt);
-    // Missile model & clear vodka bottles down table center
-    const icbm = cyl(0.14, 0.16, 1.6, 0x3b4d3b, 0, 1.0, -0.5, 10); icbm.rotation.z = Math.PI / 2; sc.add(icbm);
-    [-1.4, 1.2].forEach(bx => sc.add(cyl(0.05, 0.05, 0.28, 0xd8f0ff, bx, 0.94, -0.35, 8)));
+    // Colorful Russian Cathedral Onion Domes visible through snow-frosted window!
+    [[2.1, 0xc93b32], [2.6, 0x2f6fb8], [3.1, 0xe8c56a]].forEach(([dx, dc]) => {
+      sc.add(cyl(0.18, 0.22, 0.85, 0xf2e8d4, dx, 2.1, -5.2, 8));
+      sc.add(ball(0.24, dc, dx, 2.65, -5.2));
+    });
+    const bt = K.table({ w: 5.0, d: 1.5, h: 0.8, color: 0x4b2814 }); bt.position.set(0, 0, -0.5); sc.add(bt);
+    const icbm = cyl(0.14, 0.16, 1.8, 0x3b4d3b, 0, 1.0, -0.5, 10); icbm.rotation.z = Math.PI / 2; sc.add(icbm);
+    H.put(sc, K.label('$8M -> $21M ICBM', 1.0, '#ff9885'), 0, 2.0, -0.5);
+    [-1.4, 1.3].forEach(bx => { sc.add(cyl(0.06, 0.06, 0.32, 0xd8f0ff, bx, 0.96, -0.35, 8)); sc.add(K.plate(bx - 0.3, 0.8, -0.3)); });
     for (let i = -1; i <= 1; i++) {
-      const gen = K.person({ shirt: 0x3b4238, hair: 0x9c9890 }); K.sit(gen); gen.position.set(i * 1.4, -0.34, -1.55); sc.add(gen);
+      const gen = K.person({ shirt: 0x3b4238, hair: 0x9c9890 }); K.sit(gen); gen.position.set(i * 1.45, -0.34, -1.6); sc.add(gen);
     }
-    const musk = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(musk); musk.position.set(0, -0.34, 0.65); musk.rotation.y = Math.PI; sc.add(musk);
+    const musk = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(musk); musk.position.set(0, -0.34, 0.7); musk.rotation.y = Math.PI; sc.add(musk);
     const cam = K.camera(37);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.5, 2.3, 4.8], [2.4, 2.2, 4.6], [0, 1.35, -0.5]);
+      K.dolly(cam, k, [-2.5, 2.35, 5.0], [2.4, 2.25, 4.8], [0, 1.35, -0.5]);
     } };
   });
 
-  // S13 (b 68..74): Animated Graph 1 (Normal Speed) — Flight Home Spreadsheet: 2% Raw Metals vs $58.8M Markup!
+  // S13 (b 68..74): Inside Night Jetliner Cabin Over Clouds — Laptop Hologram Splitting Rocket into 2% Metal vs 98% Waste
   K.reg('S13', {
-    leftLabel: 'LAPTOP MATH', rightLabel: 'RAW MATERIALS',
+    leftLabel: 'MOSCOW FLIGHT HOME', rightLabel: 'RAW MATERIALS',
     value: t => (H.meta('S13').beats[5] && t >= H.meta('S13').beats[5].t0) ? 'ONLY ~2% METAL!' : '$60M ROCKET',
     status: t => (H.meta('S13').beats[5] && t >= H.meta('S13').beats[5].t0) ? '$1.2M METAL vs $58.8M' : 'AL • TI • CARBON • LOX',
     statusColor: '#e8c56a', sub: '98% IS BROKEN PROCESS & THROWAWAY HARDWARE'
   }, K => {
     const bt = H.meta('S13').beats;
-    const sc = K.indoor({ wall: 0x182030, floor: 0x2b3240, window: false });
-    sc.background = new THREE.Color(0x0f1522);
-    const cb = H.chartBoard({ w: 10.2, h: 4.8, title: 'MOSCOW FLIGHT HOME: $60M ROCKET COST', yLabels: ['0%', '2%', '50%', '100%'], xLabels: ['METALS & LOX', 'TOTAL TICKET PRICE'], bg: '#131d2e' });
-    cb.position.set(0, 2.65, -2.5); sc.add(cb);
-    const metalBar = box(1.4, 0.35, 1.4, 0x5ee09a, -2.2, 0.18, 0.2, { emissive: 0x1e7d4a, emissiveIntensity: 0.45 }); sc.add(metalBar);
-    H.put(sc, K.label('2% METALS ($1.2M)', 1.05, '#8affb8'), -2.2, 1.05, 0.2);
-    const fullBar = box(1.5, 3.2, 1.5, 0xff7a66, 2.2, 1.6, 0.2); sc.add(fullBar);
-    H.put(sc, K.label('98% WASTE ($58.8M)', 1.05, '#ff9885'), 2.2, 3.75, 0.2);
+    const sc = K.indoor({ wall: 0x1e2536, floor: 0x2b3240, window: false });
+    sc.background = new THREE.Color(0x0c111d);
+    // Airplane Cabin Bulkhead Wall + glowing night oval windows!
+    sc.add(box(12, 5.5, 0.25, 0x2a3245, 0, 2.75, -3.5));
+    [-3.2, -0.8, 1.6, 4.0].forEach(wx => { const _w = cyl(0.32, 0.32, 0.14, 0x4575b8, wx, 2.6, -3.32, 12, { emissive: 0x1c4582, emissiveIntensity: 0.7 }); _w.rotation.x = Math.PI / 2; sc.add(_w); });
+    // Tray table + passenger + bright glowing holographic 2% vs 98% chart board!
+    sc.add(box(2.8, 0.75, 1.3, 0x3b4454, -3.2, 0.38, -0.8)); // Cabin seat + tray
+    { const _o = box(0.85, 0.55, 0.08, 0xc2c8d4, -3.0, 1.05, -0.8); _o.rotation.x = -0.25; sc.add(_o); } // Open laptop lid
+    const musk = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(musk); musk.position.set(-3.2, -0.25, 0.45); musk.rotation.y = Math.PI; sc.add(musk);
+
+    const cb = H.chartBoard({ w: 8.6, h: 4.4, title: 'SPREADSHEET MATH: $60M ROCKET BREAKDOWN', yLabels: ['0%', '2%', '50%', '100%'], xLabels: ['METALS & LOX', 'TOTAL PRICE'], bg: '#131d2e' });
+    cb.position.set(1.2, 2.65, -2.2); sc.add(cb);
+    const metalBar = box(1.2, 0.35, 1.2, 0x5ee09a, -0.8, 0.18, 0.2, { emissive: 0x1e7d4a, emissiveIntensity: 0.5 }); sc.add(metalBar);
+    H.put(sc, K.label('2% METALS ($1.2M)', 1.0, '#8affb8'), -0.8, 1.05, 0.2);
+    const fullBar = box(1.3, 3.1, 1.3, 0xff7a66, 3.0, 1.55, 0.2); sc.add(fullBar);
+    H.put(sc, K.label('98% WASTE ($58.8M)', 1.0, '#ff9885'), 3.0, 3.65, 0.2);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       const mGrow = bt[5] ? H.sseg(t, bt[2].t0, bt[6].t1) : k;
-      fullBar.scale.y = Math.max(0.05, mGrow); fullBar.position.y = (3.2 * fullBar.scale.y) / 2;
-      K.dolly(cam, k, [-2.4, 2.85, 11.0], [2.2, 2.85, 10.8], [0, 2.35, -1.0]);
+      fullBar.scale.y = Math.max(0.05, mGrow); fullBar.position.y = (3.1 * fullBar.scale.y) / 2;
+      K.dolly(cam, k, [-2.6, 2.7, 9.6], [2.4, 2.75, 9.2], [0.2, 2.25, -1.0]);
     } };
   });
 
-  // S14 (b 75..83): 10 Launches/Yr Factory Conveyor Dumping Titanium Straight Into Ocean
+  // S14 (b 75..83): 10 Launches/Yr Factory Conveyor Dumping Titanium Straight Into Deep Waves
   K.reg('S14', { leftLabel: 'BROKEN INDUSTRY', rightLabel: 'PACE', value: '10 FLIGHTS / YR', status: 'DROP IN OCEAN', statusColor: '#ff7a66', sub: 'ZERO LEARNING • ZERO REUSE' }, K => {
-    const sc = K.outdoor({ skyTop: '#3e5c82', skyBottom: '#d8cfb8', grass: 0x2d6491 });
-    sc.add(box(12.0, 0.6, 3.6, 0x454c59, -4.5, 0.3, 0)); // Assembly factory pier
-    H.put(sc, H.skyscraper({ w: 4.5, h: 4.2, d: 4.0, wall: '#5e6b78', trim: 0x3b4452, seed: 141, signText: 'OLD AEROSPACE', setback: false }), -7.5, 0.6, -2.2);
-    const cr = H.rocketModel({ r: 0.38, h1: 2.8, h2: 1.0, bodyCol: 0xe8c56a }); cr.rotation.z = Math.PI / 2; cr.position.set(-3.5, 1.15, 0); sc.add(cr);
+    const sc = K.outdoor({ skyTop: '#3e5c82', skyBottom: '#d8cfb8', grass: 0x1c5c8f });
+    const waves = H.oceanWaves(sc, 2, 0x1e5c8c, 12);
+    sc.add(box(12.5, 0.75, 4.2, 0x454c59, -4.5, 0.38, 0));
+    H.put(sc, H.skyscraper({ w: 4.8, h: 4.6, d: 4.2, wall: '#5e6b78', trim: 0x3b4452, seed: 141, signText: 'OLD AEROSPACE', setback: false }), -7.5, 0.75, -2.4);
+    const cr = H.rocketModel({ r: 0.42, h1: 3.0, h2: 1.1, bodyCol: 0xe8c56a }); cr.rotation.z = Math.PI / 2; cr.position.set(-3.5, 1.35, 0); sc.add(cr);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      const drop = (t * 0.4) % 1;
-      cr.position.x = lerp(-4.5, 4.2, drop);
-      cr.position.y = drop < 0.65 ? 1.15 : lerp(1.15, -1.2, (drop - 0.65) * 2.8);
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
+      const drop = (t * 0.38) % 1;
+      cr.position.x = lerp(-4.5, 4.4, drop);
+      cr.position.y = drop < 0.65 ? 1.35 : lerp(1.35, -1.2, (drop - 0.65) * 2.8);
       cr.rotation.z = drop < 0.65 ? Math.PI / 2 : Math.PI / 2 - (drop - 0.65) * 2.5;
-      K.dolly(cam, k, [-3.6, 3.0, 9.2], [3.2, 2.8, 8.8], [0, 1.5, 0]);
+      K.dolly(cam, k, [-3.6, 3.0, 9.6], [3.2, 2.8, 9.0], [0, 1.5, 0]);
     } };
   });
 
-  // S15 (b 84..91): May 2002 El Segundo Warehouse — Tom Mueller Engine Stand & Gwynne Shotwell
+  // S15 (b 84..91): May 2002 El Segundo Brick Warehouse & Mojave Desert Engine Test Stand (Mueller & Shotwell)
   K.reg('S15', { leftLabel: 'FOUNDED • MAY 2002', rightLabel: 'TEAM', value: 'SPACEX WAREHOUSE', status: '$100M SEED CAPITAL', statusColor: '#e8c56a', sub: 'MUELLER • KOENIGSMANN • SHOTWELL' }, K => {
-    const sc = K.indoor({ wall: 0xd9cbb2, floor: 0x6b6760, window: true });
-    H.dressRoom(sc, { seed: 151, artText: '1310 EAST GRAND AVE', rugColor: 0x26384d });
-    // Glowing brass-copper Merlin test nozzle stand in workshop center + desk!
-    sc.add(box(1.5, 1.4, 1.2, 0x3b4454, 0.4, 0.7, -0.5));
-    sc.add(mesh(new THREE.ConeGeometry(0.45, 0.95, 12), mat(0xc97b38, { metalness: 0.55 }), 0.4, 1.7, -0.5));
-    const dsk = H.officeDesk({ w: 2.2, d: 1.1, seed: 152, soda: false }); dsk.position.set(-2.6, 0, -0.6); sc.add(dsk);
-    const tom = K.person({ shirt: 0x3b6e9c, hair: 0x523620 }); tom.position.set(1.8, 0, 0.2); tom.rotation.y = -0.8; sc.add(tom);
-    const gwyn = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); gwyn.position.set(-1.3, 0, 0.4); gwyn.rotation.y = 0.6; sc.add(gwyn);
-    const cam = K.camera(37);
+    const sc = K.outdoor({ skyTop: '#4c88c9', skyBottom: '#f2e0bd', grass: 0xb89c6a });
+    sc.add(K.road({ width: 6.2, length: 90, z: 4.5, along: 'x' }));
+    H.put(sc, H.skyscraper({ w: 8.6, h: 4.8, d: 4.8, wall: '#a8533b', trim: 0x3b4454, seed: 151, awning: 0x264b75, signText: '1310 EAST GRAND • SPACEX', setback: false }), -0.8, 0, -3.5);
+    sc.add(H.palmTree(-6.2, -3.0, 1.25, 152)); sc.add(H.palmTree(6.2, -3.0, 1.2, 153));
+    // Front concrete test stand with copper Merlin nozzle firing hot test flame!
+    sc.add(box(1.8, 1.5, 1.4, 0x3b4454, 4.8, 0.75, -1.5));
+    sc.add(mesh(new THREE.ConeGeometry(0.45, 0.95, 12), mat(0xc97b38, { metalness: 0.55 }), 4.8, 1.85, -1.5));
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 6.2, numCars: 4, numWalkers: 6, seed: 155 });
+    const tom = K.person({ shirt: 0x3b6e9c, hair: 0x523620 }); tom.position.set(2.5, 0, -0.5); sc.add(tom);
+    const gwyn = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); gwyn.position.set(-1.5, 0, 0.2); sc.add(gwyn);
+    const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.idle(tom, t); K.idle(gwyn, t + 1.0);
-      K.dolly(cam, k, [-2.4, 2.4, 5.2], [2.4, 2.2, 4.9], [0, 1.35, -0.5]);
+      tr.update(t); K.idle(tom, t); K.idle(gwyn, t + 1);
+      K.dolly(cam, k, [-3.6, 3.0, 9.6], [3.6, 2.8, 9.2], [0.8, 1.9, -2.0]);
     } };
   });
 
-  // S16 (b 92..96): Blueprint Comparison — Lean Falcon 1 ($6.7M) vs Legacy Giants ($50M+)
+  // S16 (b 92..96): Blueprint Comparison Inside Engineering Bay — Lean Falcon 1 ($6.7M) vs Legacy Giants
   K.reg('S16', { leftLabel: 'FIRST ROCKET', rightLabel: 'TARGET COST', value: 'FALCON 1 ($6.7M)', status: '1/8 COMPETITOR PRICE', statusColor: '#6de39b', sub: 'LEAN TWO-STAGE LAUNCHER' }, K => {
     const sc = K.indoor({ wall: 0x16243d, floor: 0x22304a, window: false });
     sc.background = new THREE.Color(0x0f192b);
-    sc.add(box(8.8, 0.22, 4.2, 0x1c4a82, 0, 0.9, -0.4)); // Glowing cyan blueprint drafting bench!
-    const f1 = H.rocketModel({ r: 0.24, h1: 2.4, h2: 0.9, bodyCol: 0xf7f5ef });
-    f1.rotation.z = Math.PI / 2; f1.position.set(-0.8, 1.3, -0.4); sc.add(f1);
-    H.put(sc, K.label('FALCON 1: $6.7M', 1.25, '#8affb8'), -0.8, 2.4, -0.4);
-    const cam = K.camera(37);
+    H.hangarShell(sc, { wall: 0x22324d, floor: 0x1b283d, crane: true });
+    H.dressRoom(sc, { seed: 161, artText: 'FALCON 1 vs LEGACY COST', rugColor: 0x162b4d, extraBooks: true });
+    sc.add(box(9.2, 0.25, 4.4, 0x1c4a82, 0, 0.9, -0.4));
+    const f1 = H.rocketModel({ r: 0.28, h1: 2.8, h2: 1.0, bodyCol: 0xf7f5ef });
+    f1.rotation.z = Math.PI / 2; f1.position.set(-0.6, 1.35, -0.4); sc.add(f1);
+    H.put(sc, K.label('FALCON 1: $6.7M (1/8 PRICE)', 1.15, '#8affb8'), -0.4, 2.05, 0.15);
+    const eng = K.person({ shirt: 0x4575b8, hair: 0x362418 }); eng.position.set(3.2, 0, 1.2); eng.rotation.y = -2.2; sc.add(eng);
+    const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.4, 2.8, 5.8], [2.4, 2.6, 5.6], [-0.4, 1.5, -0.4]);
+      K.idle(eng, t);
+      K.dolly(cam, k, [-2.5, 2.8, 6.2], [2.4, 2.6, 5.8], [0, 1.6, -0.4]);
     } };
   });
 
-  // S17 (b 97..102): Omelek Island Kwajalein — 800-Ft Tropical Reef, Palms & Corroding Salt Mist
+  // S17 (b 97..102): Omelek Island Kwajalein Coral Reef — Waves, Palms, Tent Hangar, Landing Barge & Pad!
   K.reg('S17', { leftLabel: 'KWAJALEIN ATOLL', rightLabel: 'CONDITIONS', value: 'OMELEK ISLAND', status: 'SALTY CORROSION', statusColor: '#ff7a66', sub: '800-FT TROPICAL CORAL REEF' }, K => {
-    const sc = K.outdoor({ skyTop: '#3e88c9', skyBottom: '#e5f0d8', grass: 0x2675a6 }); // Turquoise Pacific ocean!
-    sc.add(box(12.5, 0.3, 4.6, 0xebe0c0, 0, 0.15, -0.5)); // White coral strip
-    [-4.8, -3.2, 3.6, 5.0].forEach((px, i) => sc.add(H.palmTree(px, -1.8, 1.15, 170 + i)));
-    sc.add(box(2.0, 0.45, 2.0, 0x6e7580, 0, 0.52, -0.5)); // Concrete launch slab
-    const supply = box(3.2, 0.55, 1.4, 0x7d3b32, 0, 0.35, 3.8); sc.add(supply); // Rust supply barge
+    const sc = K.outdoor({ skyTop: '#3e88c9', skyBottom: '#e5f0d8', grass: 0x1f73a3 });
+    const waves = H.oceanWaves(sc, 2, 0x267cb0, 12);
+    sc.add(box(13.5, 0.35, 5.2, 0xebe0c0, 0, 0.18, -0.5));
+    [-5.2, -3.8, 4.0, 5.4].forEach((px, i) => sc.add(H.palmTree(px, -2.0, 1.2, 170 + i)));
+    sc.add(box(2.4, 1.4, 2.2, 0xdfe4ea, -2.8, 1.05, -1.2)); // White maintenance tent hangar
+    sc.add(box(2.4, 0.5, 2.4, 0x6e7580, 1.5, 0.55, -0.8)); // Launch pad
+    H.put(sc, H.gantryTower(4.2, 0x5c6470), 2.8, 0.35, -0.8);
+    const supply = box(3.4, 0.6, 1.5, 0x7d3b32, 0, 0.35, 3.8); sc.add(supply);
+    sc.add(box(0.85, 0.55, 0.85, 0xd49635, 0.5, 0.9, 3.8));
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      supply.position.x = lerp(-5.5, 4.5, smooth(k));
-      K.dolly(cam, k, [-3.8, 3.2, 9.6], [3.6, 3.0, 9.2], [0, 1.4, -0.5]);
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
+      supply.position.x = lerp(-5.5, 4.2, smooth(k));
+      K.dolly(cam, k, [-3.8, 3.2, 9.8], [3.6, 3.0, 9.4], [0, 1.4, -0.5]);
     } };
   });
 })(window.KAZ);
 
 // === 02_falcon9_physics_trials.js ===
-// Part 2: S18 - S34 (Beats 103..217) — 2006-2008 Falcon 1 Failures & Flight 4 Orbit, $1.6B NASA Rescue, 0.4% Fuel Honda Civic Analogy, 3 Physics Obstacles, Hover-Slam Curve & Grasshopper
+// Part 2 (Upgraded Rich 3D): S18 - S34 (Beats 103..217) — Flights 1-4 Detailed Action (B-Nut, Slosh Cutaway, 2008 Crisis, Stage Bump, Orbit, NASA $1.6B, Honda Civic Street, 3 Obstacles, Hover-Slam & Grasshopper)
 (function (K) {
   const { THREE, clamp, smooth, lerp, ramp, rng, mat, glow, mesh, box, cyl, ball } = K;
   const H = K.U;
 
-  // S18 (b 103..109): March 24, 2006 — Falcon 1 Flight 1 Corroded B-Nut Fireball (T+33s Crash)
+  // S18 (b 103..109): March 24, 2006 — Falcon 1 Flight 1 on Omelek Launch Pad + Corroded Aluminum B-Nut Leak
   K.reg('S18', { leftLabel: 'FLIGHT 1 • MAR 2006', rightLabel: 'CAUSE', value: 'T+33s CUTOFF', status: 'CORRODED B-NUT', statusColor: '#ff7a66', sub: 'SLAMMED BACK ONTO REEF' }, K => {
     const bt = H.meta('S18').beats;
-    const sc = K.outdoor({ skyTop: '#3e73ab', skyBottom: '#e5d4b3', grass: 0x2675a6 });
-    sc.add(box(10, 0.3, 4.5, 0xebe0c0, 0, 0.15, -0.5));
-    sc.add(H.palmTree(-3.8, -1.8, 1.1, 181)); sc.add(H.palmTree(3.8, -1.8, 1.1, 182));
-    const rk = H.rocketModel({ r: 0.28, h1: 2.8, h2: 1.0, bodyCol: 0xf7f5ef, plume: true });
-    rk.position.set(0, 0.3, -0.5); sc.add(rk);
+    const sc = K.outdoor({ skyTop: '#3e73ab', skyBottom: '#e5d4b3', grass: 0x1e70a0 });
+    const waves = H.oceanWaves(sc, 2, 0x2278ad, 10);
+    sc.add(box(12, 0.32, 4.8, 0xebe0c0, 0, 0.16, -0.5));
+    sc.add(box(2.2, 0.5, 2.2, 0x62666e, 0, 0.55, -0.5));
+    H.put(sc, H.gantryTower(4.4, 0x5c6470), -1.6, 0.32, -0.5);
+    sc.add(H.palmTree(-4.2, -1.8, 1.15, 181)); sc.add(H.palmTree(4.2, -1.8, 1.15, 182));
+    const rk = H.rocketModel({ r: 0.3, h1: 2.9, h2: 1.0, bodyCol: 0xf7f5ef, plume: true });
+    rk.position.set(0, 0.8, -0.5); sc.add(rk);
     const fire = ball(0.45, 0xff6a1f, 0, 0.8, -0.5, 1, { emissive: 0xff4510, emissiveIntensity: 2.0 });
     fire.visible = false; sc.add(fire);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       const leakT = bt[3] ? bt[3].t0 : 12;
       const climb = clamp(t / leakT, 0, 1);
       if (t < leakT + 2) {
-        rk.position.y = 0.3 + climb * 4.2; rk.rotation.z = 0; fire.visible = t >= leakT;
+        rk.position.y = 0.8 + climb * 4.2; rk.rotation.z = 0; fire.visible = t >= leakT;
         fire.position.y = rk.position.y + 0.3; fire.scale.setScalar(1 + 0.3 * Math.sin(t * 16));
       } else {
         const fall = clamp((t - (leakT + 2)) / 5, 0, 1);
-        rk.position.y = lerp(4.5, 0.5, fall * fall); rk.rotation.z = fall * 1.45;
+        rk.position.y = lerp(5.0, 0.6, fall * fall); rk.rotation.z = fall * 1.45;
         fire.visible = true; fire.position.y = rk.position.y + 0.3; fire.scale.setScalar(1.8 + fall * 1.5);
       }
-      K.dolly(cam, k, [-3.0, 2.8, 8.8], [2.6, 2.8, 8.4], [0, 2.2, -0.5]);
+      K.dolly(cam, k, [-3.0, 2.8, 9.0], [2.6, 2.8, 8.6], [0, 2.3, -0.5]);
     } };
   });
 
-  // S19 (b 110..114): March 21, 2007 — Flight 2 Space Slosh Spin
+  // S19 (b 110..114): March 21, 2007 — Flight 2 Space Slosh Cutaway (Visible Sloshing Fluid Wave Spinning Stage 2!)
   K.reg('S19', { leftLabel: 'FLIGHT 2 • MAR 2007', rightLabel: 'ISSUE', value: 'FUEL SLOSH', status: 'SPUN OUT IN SPACE', statusColor: '#ff7a66', sub: 'PROGRESS, YET $0 REVENUE' }, K => {
     const sc = K.space({ stars: 1500, seed: 191 });
     const curve = K.planet({ radius: 7.5, seed: 192, atmosphere: 0x629ee6 }); curve.position.set(0, -8.5, -2.5); sc.add(curve);
-    const st2 = H.rocketModel({ r: 0.35, h1: 2.6, h2: 1.1, bodyCol: 0xf4f2eb, plume: true });
+    const st2 = new THREE.Group();
+    st2.add(cyl(0.55, 0.55, 2.4, 0xd8e0ea, 0, 0, 0, 14, { transparent: true, opacity: 0.45 }));
+    st2.add(mesh(new THREE.ConeGeometry(0.55, 1.1, 14), mat(0xf7f5ef), 0, 1.75, 0));
+    const sloshLiquid = box(0.75, 0.85, 0.75, 0x3b8ce0, 0, -0.4, 0, { emissive: 0x2268b8, emissiveIntensity: 0.7 });
+    st2.add(sloshLiquid);
     st2.position.set(0, 1.5, 0); sc.add(st2);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       const spin = H.sseg(k, 0.35, 0.9);
+      sloshLiquid.position.x = Math.sin(t * 7.5) * 0.25; sloshLiquid.rotation.z = Math.sin(t * 7.5) * 0.4;
       st2.rotation.z = spin * Math.PI * 2.5 + Math.sin(t * 6) * spin * 0.4;
       K.dolly(cam, k, [-2.5, 2.2, 6.8], [2.5, 2.0, 6.4], [0, 1.5, 0]);
     } };
   });
 
-  // S20 (b 115..118): Summer 2008 Crisis — California Cash Burn & Shrinking Reserve Stack
+  // S20 (b 115..118): Summer 2008 Financial Crisis — Enclosed California EV Garage + Shrinking Cash Coins
   K.reg('S20', { leftLabel: 'SUMMER 2008', rightLabel: 'CRISIS', value: 'ALMOST BROKE', status: 'ONE FINAL SHOT', statusColor: '#ff7a66', sub: 'TESLA + SPACEX BURNING LAST CASH' }, K => {
-    const sc = K.indoor({ wall: 0x222530, floor: 0x3b2c24, window: false });
-    sc.background = new THREE.Color(0x161822);
-    H.put(sc, K.car(0xc93b32), -2.6, 0, -0.5); // Electric car prototype in dimly lit garage
+    const sc = K.indoor({ wall: 0x2b3242, floor: 0x454a54, window: false });
+    sc.background = new THREE.Color(0x161924);
+    H.hangarShell(sc, { wall: 0x2e3545, floor: 0x454a54, crane: true });
+    H.dressRoom(sc, { seed: 201, artText: '2008 FINANCIAL CRISIS', rugColor: 0x4d1818, extraBooks: false });
+    const rd = K.car(0xc93b32); rd.position.set(-2.4, 0, -0.5); rd.rotation.y = 0.45; sc.add(rd);
+    sc.add(box(1.4, 0.9, 0.8, 0x3b4454, -4.5, 0.45, -1.8)); // EV charger tool chest
     const coins = [];
-    for (let i = 0; i < 8; i++) { const c = K.coin(0.28); c.position.set(2.4, 0.2 + i * 0.16, -0.5); sc.add(c); coins.push(c); }
-    H.put(sc, K.label('LAST DOLLARS', 1.1, '#ff9885'), 2.4, 2.2, -0.5);
+    for (let i = 0; i < 8; i++) { const c = K.coin(0.32); c.position.set(2.4, 0.2 + i * 0.16, -0.5); sc.add(c); coins.push(c); }
+    H.put(sc, K.label('LAST RESERVE COINS', 1.1, '#ff9885'), 2.4, 2.3, -0.5);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       coins.forEach((c, i) => { c.visible = k < 1 - i * 0.11; });
@@ -952,78 +1188,88 @@
     } };
   });
 
-  // S21 (b 119..126): August 3, 2008 — Flight 3 Residual Thrust Bump in Zero-G Vacuum
+  // S21 (b 119..126): August 3, 2008 — Flight 3 Zero-G Separation Tap Between Detailed Stages + Satellite Fairing
   K.reg('S21', { leftLabel: 'FLIGHT 3 • AUG 2008', rightLabel: 'RESULT', value: 'STAGE BUMP', status: '0 FOR 3 • 1 LEFT', statusColor: '#ff7a66', sub: 'LAST CHANCE NEXT' }, K => {
     const bt = H.meta('S21').beats;
-    const sc = K.space({ stars: 1500, seed: 211 });
-    const st1 = cyl(0.32, 0.34, 2.6, 0xf2efe6, -1.8, 1.2, 0, 12); st1.rotation.z = Math.PI / 2; sc.add(st1);
-    const st2 = cyl(0.3, 0.3, 1.6, 0xdfe6f0, 1.6, 1.2, 0, 12); st2.rotation.z = Math.PI / 2; sc.add(st2);
-    const tap = ball(0.25, 0xffaa33, -0.2, 1.2, 0, 0, { emissive: 0xff6a1a, emissiveIntensity: 2 }); tap.visible = false; sc.add(tap);
+    const sc = K.space({ stars: 1600, seed: 211 });
+    const earth = K.planet({ radius: 7.5, seed: 212, atmosphere: 0x629ee6 }); earth.position.set(0, -8.5, -2.5); sc.add(earth);
+    const st1 = H.rocketModel({ r: 0.34, h1: 2.8, h2: 0, bodyCol: 0xf2efe6, plume: false });
+    st1.rotation.z = -Math.PI / 2; st1.position.set(-2.5, 1.2, 0); sc.add(st1);
+    const st2 = H.rocketModel({ r: 0.34, h1: 1.5, h2: 0.9, bodyCol: 0xf7f5ef });
+    st2.rotation.z = -Math.PI / 2; st2.position.set(1.6, 1.2, 0); sc.add(st2);
+    const tap = ball(0.28, 0xffaa33, -0.1, 1.2, 0, 0, { emissive: 0xff6a1a, emissiveIntensity: 2.2 }); tap.visible = false; sc.add(tap);
     const cam = K.camera(37);
     return { scene: sc, camera: cam, update(t, k) {
       const bumpT = bt[3] ? bt[3].t0 : 12;
       const p = H.sseg(t, 2, bumpT);
-      st1.position.x = lerp(-2.8, -0.8, p);
+      st1.position.x = lerp(-3.0, -1.0, p);
       tap.visible = t >= bumpT && t < bumpT + 2.5;
-      if (t > bumpT) st2.rotation.z = Math.PI / 2 + (t - bumpT) * 0.45;
+      if (t > bumpT) st2.rotation.z = -Math.PI / 2 + (t - bumpT) * 0.45;
       K.dolly(cam, k, [-2.5, 2.4, 7.2], [2.4, 2.1, 6.8], [0, 1.2, 0]);
     } };
   });
 
-  // S22 (b 127..137): September 28, 2008 — Flight 4 Rescue, Bruised Sky Liftoff & First Private Orbit (9:31)
+  // S22 (b 127..137): September 28, 2008 — Flight 4 Military Airlift -> Pad -> First Private Orbit (9:31)
   K.reg('S22', {
     leftLabel: 'FLIGHT 4 • SEP 2008', rightLabel: 'HISTORIC WIN',
     value: t => (H.meta('S22').beats[8] && t >= H.meta('S22').beats[8].t0) ? 'HEALTHY ORBIT!' : 'MAKE-OR-BREAK',
     status: t => (H.meta('S22').beats[8] && t >= H.meta('S22').beats[8].t0) ? 'FIRST PRIVATE ROCKET' : '7-WEEK REBUILD',
     statusColor: '#6de39b', sub: 'ENGINE CUTOFF AT 9:31'
   }, K => {
-    const sc = K.outdoor({ mood: 'dusk', skyTop: '#162447', skyBottom: '#b87296', fog: 0x6b4875, grass: 0x2675a6 });
-    sc.add(box(10, 0.3, 4.5, 0xebe0c0, 0, 0.15, -0.5));
-    const rk = H.rocketModel({ r: 0.28, h1: 2.8, h2: 1.0, bodyCol: 0xf7f5ef, plume: true });
-    rk.position.set(0, 0.3, -0.5); sc.add(rk);
+    const sc = K.outdoor({ mood: 'dusk', skyTop: '#162447', skyBottom: '#b87296', fog: 0x6b4875, grass: 0x1e6999 });
+    const waves = H.oceanWaves(sc, 2, 0x1e5c8c, 10);
+    sc.add(box(12, 0.32, 4.8, 0xebe0c0, 0, 0.16, -0.5));
+    sc.add(H.palmTree(-4.5, -1.8, 1.15, 221)); sc.add(H.palmTree(4.5, -1.8, 1.15, 222));
+    sc.add(box(2.2, 0.5, 2.2, 0x62666e, 0, 0.55, -0.5));
+    H.put(sc, H.gantryTower(4.4, 0x5c6470), -1.6, 0.32, -0.5);
+    const rk = H.rocketModel({ r: 0.3, h1: 2.9, h2: 1.0, bodyCol: 0xf7f5ef, plume: true });
+    rk.position.set(0, 0.8, -0.5); sc.add(rk);
     const orbSign = K.sign('ORBIT ACHIEVED • 9:31', 4.6, 0.72, { bg: '#0c2b1e', color: '#84f5b4' });
     orbSign.position.set(0, 3.8, -1.8); sc.add(orbSign);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       const go = H.sseg(k, 0.3, 0.88);
-      rk.position.y = 0.3 + go * 14.0;
+      rk.position.y = 0.8 + go * 14.0;
       rk.flame.scale.setScalar(0.9 + 0.2 * Math.sin(t * 22));
       orbSign.scale.setScalar(K.pop(k, 0.72, 0.15));
       K.dolly(cam, k, [-3.0, 2.8, 9.2], [2.4, 4.2, 8.8], [0, 2.4 + go * 3.5, -0.5]);
     } };
   });
 
-  // S23 (b 138..145): December 23, 2008 — $1.6B NASA CRS Contract Salvation
+  // S23 (b 138..145): December 23, 2008 — Festive California Office, NASA CRS $1.6B Contract & Dragon Blueprint
   K.reg('S23', { leftLabel: 'DEC 23, 2008', rightLabel: 'SAVIOR CONTRACT', value: '$1.6B NASA CRS', status: '12 ISS CARGO FLIGHTS', statusColor: '#e8c56a', sub: 'DAYS BEFORE PAYROLL RAN OUT' }, K => {
     const sc = K.indoor({ wall: 0xdfd0b4, floor: 0x7d4e2a, window: true });
-    H.dressRoom(sc, { seed: 231, artText: 'NASA CRS AWARD: $1.6B', rugColor: 0x264866 });
-    const dsk = H.officeDesk({ w: 2.8, d: 1.35, seed: 232, soda: false }); dsk.position.set(0, 0, -0.5); sc.add(dsk);
-    const seal = cyl(0.55, 0.55, 0.12, 0x2f6fb8, 0.2, 1.35, -0.4, 16); seal.rotation.x = Math.PI / 2; sc.add(seal);
-    const bdg = K.sign('$1,600,000,000 AWARD', 2.4, 0.65, { bg: '#162847', color: '#ffe07d' });
-    bdg.position.set(0, 2.15, -0.4); sc.add(bdg);
+    H.dressRoom(sc, { seed: 231, artText: 'NASA CRS • $1.6 BILLION', rugColor: 0x264866 });
+    const dsk = H.officeDesk({ w: 2.8, d: 1.35, seed: 232, soda: true }); dsk.position.set(0, 0, -0.5); sc.add(dsk);
+    sc.add(K.tree(4.2, -2.5, 0.9, 233, [0x266e38, 0x1e5c2c, 0x3b8f4d])); // Holiday pine beside desk!
+    const bdg = K.sign('$1,600,000,000 AWARD', 2.6, 0.68, { bg: '#162847', color: '#ffe07d' });
+    bdg.position.set(0, 2.25, -0.4); sc.add(bdg);
     const el = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(el); el.position.set(0, -0.34, -1.55); sc.add(el);
     const cam = K.camera(36);
     return { scene: sc, camera: cam, update(t, k) {
       bdg.scale.setScalar(K.pop(k, 0.45, 0.2));
-      K.dolly(cam, k, [-2.2, 2.3, 4.0], [2.2, 2.1, 3.8], [0, 1.4, -0.5]);
+      K.dolly(cam, k, [-2.2, 2.3, 4.2], [2.2, 2.1, 4.0], [0, 1.4, -0.5]);
     } };
   });
 
-  // S24 (b 146..150): June 2010 Falcon 9 Debut (-70% Cost) vs Legacy ULA Giants
+  // S24 (b 146..150): June 2010 Cape Canaveral Pad 40 — Falcon 9 Debut (-70% Cost) vs Old ULA Titans
   K.reg('S24', { leftLabel: 'JUNE 2010 DEBUT', rightLabel: 'PRICE CUT', value: 'FALCON 9 (-70%)', status: '9 MERLIN ENGINES', statusColor: '#6de39b', sub: 'UNDERCUT BOEING & LOCKHEED' }, K => {
     const sc = K.outdoor({ skyTop: '#3e73ab', skyBottom: '#e5dfd0', grass: 0x5c8f4a });
-    sc.add(box(8.5, 0.45, 5.0, 0x5c6470, 0, 0.22, -1.0));
+    sc.add(box(11, 0.45, 5.5, 0x5c6470, 0, 0.22, -1.0));
+    H.put(sc, H.gantryTower(6.5, 0x3b4454), 1.9, 0.45, -1.0);
     H.put(sc, H.rocketModel({ r: 0.42, h1: 4.5, h2: 1.6, legs: false, fins: false }), 0, 0.45, -1.0);
     H.put(sc, K.label('FALCON 9 (-70% COST)', 1.25, '#8affb8'), 0, 7.2, -1.0);
-    sc.add(box(1.4, 2.5, 1.4, 0x626b78, -3.5, 1.25, -1.5));
-    H.put(sc, K.label('OLD ULA: $160M+', 0.95, '#ff9885'), -3.5, 3.0, -1.5);
+    H.put(sc, H.rocketModel({ r: 0.36, h1: 3.4, h2: 1.3, bodyCol: 0x9aa3b0 }), -3.8, 0.45, -1.4);
+    H.put(sc, K.label('OLD ULA: $160M+', 0.95, '#ff9885'), -3.8, 5.9, -1.4);
+    const truck = K.car(0xf2efe6); truck.scale.setScalar(0.8); truck.position.set(3.8, 0.45, 0.5); truck.rotation.y = Math.PI / 2; sc.add(truck);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-3.4, 3.4, 10.6], [3.2, 3.8, 10.2], [-0.4, 3.0, -1.2]);
+      K.dolly(cam, k, [-3.4, 3.6, 11.2], [3.2, 4.0, 10.6], [-0.4, 3.2, -1.2]);
     } };
   });
 
-  // S25 (b 151..159): Fuel Math Analogy — Sunny Grocery Lot Honda Civic ($4 Gas vs $35,000 Trashed Car!)
+  // S25 (b 151..159): Fuel Math Analogy — Sunny Grocery Store, Gas Pump, Street Traffic & Trashed $35K Car!
   K.reg('S25', {
     leftLabel: 'THE FUEL MATH', rightLabel: 'RATIO',
     value: t => (H.meta('S25').beats[3] && t >= H.meta('S25').beats[3].t0) ? 'ONLY <1% FUEL!' : '$4 GAS vs $35K CAR',
@@ -1034,10 +1280,12 @@
     sc.add(K.road({ width: 6.4, length: 100, z: 4.5, along: 'x' }));
     const shop = H.skyscraper({ w: 7.4, h: 4.5, d: 4.0, wall: '#e8dec8', trim: 0x4a5568, seed: 251, awning: 0x2f6fb8, signText: 'NEIGHBORHOOD GROCERY', setback: false });
     shop.position.set(-2.5, 0, -4.0); sc.add(shop);
+    // Red Fuel Pump ($4 Gas) on curb + Crushing Car Dumpster on right!
+    sc.add(box(0.55, 1.35, 0.45, 0xc93b32, -4.8, 0.68, -0.4));
+    H.put(sc, K.label('$4 GAS', 0.9, '#8affb8'), -4.8, 1.85, -0.4);
     const civic = K.car(0xc93b32); civic.position.set(-1.5, 0, -0.4); sc.add(civic);
-    // Dumpster / Trash trench on right ($35,000 car dumped after 1 grocery trip!)
     sc.add(box(3.4, 1.3, 2.2, 0x3b4852, 3.8, 0.65, -0.4));
-    H.put(sc, K.label('TRASHED: $35,000', 1.1, '#ff9885'), 3.8, 2.1, -0.4);
+    H.put(sc, K.label('TRASHED CAR: $35,000', 1.05, '#ff9885'), 3.8, 2.15, -0.4);
     const tr = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 6.4, numCars: 4, numWalkers: 6, seed: 252 });
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
@@ -1050,89 +1298,101 @@
     } };
   });
 
-  // S26 (b 160..162): Earth-to-Mars Chasm (90% Off Disposable vs Full Rapid Reusability Bridge)
+  // S26 (b 160..162): Earth-to-Mars Chasm — 90% Off Broken Span vs Completed Reusable Golden Bridge
   K.reg('S26', { leftLabel: 'CIVILIZATION GOAL', rightLabel: 'THRESHOLD', value: 'MARS & AVIATION', status: 'REUSABILITY REQUIRED', statusColor: '#e8c56a', sub: 'CUTS ALONE ARE NOT ENOUGH' }, K => {
     const sc = K.space({ stars: 1600, seed: 261 });
-    const earth = K.planet({ radius: 1.8, seed: 262, atmosphere: 0x6fb0ff }); earth.position.set(-4.5, 0, -1); sc.add(earth);
-    const mars = K.planet({ radius: 1.6, seed: 263, land: [0xc95238, 0x9e3b24, 0xd9754e], sea: [0x823220], atmosphere: 0xff8c5a }); mars.position.set(4.5, 0, -1); sc.add(mars);
-    const bridge = box(7.0, 0.22, 0.9, 0xe8c56a, 0, -0.2, -1, { emissive: 0xb8861e, emissiveIntensity: 0.6 }); sc.add(bridge);
+    const earth = K.planet({ radius: 1.85, seed: 262, atmosphere: 0x6fb0ff }); earth.position.set(-4.5, 0, -1); sc.add(earth);
+    const mars = K.planet({ radius: 1.65, seed: 263, land: [0xc95238, 0x9e3b24, 0xd9754e], sea: [0x823220], atmosphere: 0xff8c5a }); mars.position.set(4.5, 0, -1); sc.add(mars);
+    const bridge = box(7.0, 0.24, 0.9, 0xe8c56a, 0, -0.2, -1, { emissive: 0xb8861e, emissiveIntensity: 0.6 }); sc.add(bridge);
+    const ship = H.rocketModel({ r: 0.24, h1: 1.2, h2: 0.8, steel: true, flaps: true }); ship.rotation.z = -Math.PI / 2; ship.position.set(-2.5, 0.45, -1); sc.add(ship);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       earth.rotation.y = t * 0.25; mars.rotation.y = t * 0.25;
-      bridge.scale.x = smooth(clamp(k * 1.6, 0.05, 1));
-      K.dolly(cam, k, [-2.5, 2.5, 9.8], [2.5, 2.5, 9.4], [0, 0, -1]);
+      bridge.scale.x = smooth(clamp(k * 1.4, 0.05, 1));
+      ship.position.x = lerp(-2.6, 2.5, smooth(k));
+      K.dolly(cam, k, [-2.5, 2.5, 9.8], [2.5, 2.5, 9.4], [0, 0.2, -1]);
     } };
   });
 
-  // S27 (b 163..165): September 2011 Press Club Announcement
+  // S27 (b 163..165): September 2011 Press Club Stage With Live Model Booster & Skeptical Journalists
   K.reg('S27', { leftLabel: 'SEPTEMBER 2011', rightLabel: 'REACTION', value: 'LANDING ANNOUNCED', status: 'DOUBTED BY VETERANS', statusColor: '#ff7a66', sub: 'WASHINGTON PRESS CORPS' }, K => {
-    const sc = K.indoor({ wall: 0x262e3d, floor: 0x453224, window: false });
+    const sc = K.indoor({ wall: 0x262e3d, floor: 0x5c3c24, window: false });
     sc.background = new THREE.Color(0x161b29);
-    sc.add(box(1.4, 1.25, 0.8, 0x5c361a, 0, 0.62, -1.8));
-    H.put(sc, K.sign('VERTICAL LANDING PLAN', 4.6, 0.72, { bg: '#162438', color: '#ffe07d' }), 0, 3.25, -3.4);
+    H.dressRoom(sc, { seed: 270, artText: 'NATIONAL PRESS CLUB • 2011', rugColor: 0x1e2c42, extraBooks: false });
+    sc.add(box(1.5, 1.25, 0.85, 0x5c361a, -1.4, 0.62, -1.8));
+    H.put(sc, H.rocketModel({ r: 0.28, h1: 2.2, h2: 0.8, legs: true, fins: true }), 2.2, 0.3, -1.6);
+    H.put(sc, K.sign('VERTICAL LANDING PLAN', 4.6, 0.72, { bg: '#162438', color: '#ffe07d' }), 0, 3.05, -3.4);
     const crowd = K.crowd(8, { seed: 271, spread: 1.2 }); crowd.position.set(-1.5, 0, 1.2); sc.add(crowd);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.5, 2.6, 6.8], [2.4, 2.5, 6.4], [0, 1.8, -1.4]);
+      K.dolly(cam, k, [-2.5, 2.6, 7.0], [2.4, 2.5, 6.6], [0, 1.8, -1.4]);
     } };
   });
 
-  // S28 (b 166..172): Obstacle 1 — Gravity Payload Mass Penalty (-30% Stolen by Legs, Fins & Fuel)
+  // S28 (b 166..172): Obstacle 1 — Gravity Mass Balance Scale (-30% Stolen Payload vs Hardware Stack)
   K.reg('S28', { leftLabel: 'OBSTACLE 1', rightLabel: 'PENALTY', value: '-30% PAYLOAD', status: 'GRAVITY TAX', statusColor: '#ff7a66', sub: 'LEGS • HYDRAULICS • GRID FINS • RESERVE FUEL' }, K => {
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    const rk = H.rocketModel({ r: 0.44, h1: 4.6, h2: 1.4, legs: true, fins: true });
-    rk.position.set(-2.2, 0.3, -0.5); sc.add(rk);
+    H.hangarShell(sc, { wall: 0x222c3d, floor: 0x262d3d, crane: true });
+    const rk = H.rocketModel({ r: 0.44, h1: 4.5, h2: 1.4, legs: true, fins: true });
+    rk.position.set(-2.4, 0.35, -0.5); sc.add(rk);
     const cb = H.chartBoard({ w: 5.5, h: 3.8, title: 'RECOVERY MASS PENALTY', yLabels: ['0%', '-15%', '-30%'], xLabels: ['EXPENDABLE', 'REUSABLE'], bg: '#131d2e' });
-    cb.position.set(2.8, 2.5, -1.8); sc.add(cb);
+    cb.position.set(2.8, 2.55, -1.8); sc.add(cb);
     sc.add(box(1.0, 2.4, 1.0, 0x5fa4e6, 1.9, 1.2, 0.2));
     sc.add(box(1.0, 1.65, 1.0, 0xff7a66, 3.7, 0.82, 0.2));
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
+      rk.rotation.y = Math.sin(t * 0.6) * 0.45;
       K.dolly(cam, k, [-2.4, 2.8, 9.2], [2.4, 2.8, 8.8], [0.4, 2.2, -0.8]);
     } };
   });
 
-  // S29 (b 173..180): Obstacle 2 — Mach 7 Re-Entry & 3,000°F Supersonic Retropropulsion Shockwaves
+  // S29 (b 173..180): Obstacle 2 — Mach 7 Re-Entry Plasma Cones Over Curved Blue Earth Limb
   K.reg('S29', { leftLabel: 'OBSTACLE 2 • MACH 7', rightLabel: 'HEAT', value: '3,000°F PLASMA', status: 'SUPERSONIC RETROPROPULSION', statusColor: '#ff7a66', sub: 'FIRING INTO MACH 5 WINDSTREAM' }, K => {
     const sc = K.space({ stars: 1000, seed: 291 });
     sc.background = new THREE.Color(0x2b120e);
-    const rk = H.rocketModel({ r: 0.42, h1: 4.5, h2: 0, fins: true, plume: true });
+    const earth = K.planet({ radius: 7.5, seed: 292, atmosphere: 0x7ab4ff }); earth.position.set(0, -8.8, -2.5); sc.add(earth);
+    const rk = H.rocketModel({ r: 0.42, h1: 4.4, h2: 0, fins: true, plume: true });
     rk.position.set(0, 1.2, 0); sc.add(rk);
-    // Glowing orange shockwave cone beneath descending booster tail
-    const shock = mesh(new THREE.ConeGeometry(2.2, 1.6, 16, 1, true), mat(0xff6b2b, { emissive: 0xff4510, emissiveIntensity: 1.8, transparent: true, opacity: 0.65, side: THREE.DoubleSide }), 0, 0.5, 0);
+    const shock = mesh(new THREE.ConeGeometry(2.3, 1.65, 16, 1, true), mat(0xff6b2b, { emissive: 0xff4510, emissiveIntensity: 1.8, transparent: true, opacity: 0.65, side: THREE.DoubleSide }), 0, 0.45, 0);
     sc.add(shock);
+    const shockOuter = mesh(new THREE.ConeGeometry(3.0, 1.9, 16, 1, true), mat(0xffb84d, { emissive: 0xff7a1a, emissiveIntensity: 1.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide }), 0, 0.1, 0);
+    sc.add(shockOuter);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       shock.scale.setScalar(1 + 0.08 * Math.sin(t * 24));
+      shockOuter.scale.setScalar(1 + 0.1 * Math.cos(t * 20));
       rk.position.x = Math.sin(t * 28) * 0.04;
-      K.dolly(cam, k, [-3.0, 2.2, 8.4], [2.8, 2.5, 8.2], [0, 2.2, 0]);
+      K.dolly(cam, k, [-3.0, 2.2, 8.6], [2.8, 2.5, 8.4], [0, 2.2, 0]);
     } };
   });
 
-  // S30 (b 181..186): Obstacle 3 — Challenger (1986) & Columbia (2003) Shuttle Trauma ($300M Customer Fear)
+  // S30 (b 181..186): Obstacle 3 — Solemn Shuttle Hangar With Black Tile Matrix, Orbiter & Hesitant Client
   K.reg('S30', { leftLabel: 'OBSTACLE 3', rightLabel: 'LEGACY', value: '1986 & 2003 LOSS', status: '20,000 HAND-CHECKED TILES', statusColor: '#ff7a66', sub: 'WHO TRUSTS A CHARRED ROCKET?' }, K => {
     const sc = K.indoor({ wall: 0x262933, floor: 0x3b3f4a, window: false });
     sc.background = new THREE.Color(0x161822);
+    H.hangarShell(sc, { wall: 0x262b38, floor: 0x3b3f4a, crane: true });
     for (let tx = -3; tx <= 3; tx += 0.7) for (let tz = -1.5; tz <= 1.5; tz += 0.7) {
       sc.add(box(0.55, 0.14, 0.55, (Math.round(tx + tz) % 3 === 0) ? 0x1a1c22 : 0x2c303a, tx, 0.08, tz));
     }
-    const orb = box(3.2, 0.4, 2.8, 0xeae6dc, 0, 1.2, -0.8); sc.add(orb);
-    H.put(sc, K.label('14 LOST • MONTHS TO REFURB', 1.15, '#ff9885'), 0, 3.0, -0.8);
+    const orb = H.shuttleOrbiter(0.92); orb.position.set(0, 0.85, -1.2); sc.add(orb);
+    H.put(sc, K.label('14 LOST • MONTHS TO REFURB', 1.15, '#ff9885'), 0, 3.3, -1.0);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.8, 2.6, 6.8], [2.6, 2.4, 6.4], [0, 1.4, -0.5]);
+      K.dolly(cam, k, [-2.8, 2.6, 7.2], [2.6, 2.4, 6.8], [0, 1.5, -0.5]);
     } };
   });
 
-  // S31 (b 187..194): SpaceX Two-Stage Architecture Split (Stage 1 Splits at 40 Mi / 70% Value vs Tiny Upper Stage)
+  // S31 (b 187..194): Clever Architectural Split (40 Miles Separation — 70% Stage 1 Returns Early vs Tiny Stage 2 to Orbit)
   K.reg('S31', { leftLabel: 'CLEVER SPLIT', rightLabel: 'STAGE 1 VALUE', value: '70% RECOVERED', status: '40 MILES SEPARATION', statusColor: '#6de39b', sub: 'AVOIDS FULL 17,500 MPH ORBITAL HEAT' }, K => {
-    const sc = K.space({ stars: 1400, seed: 311 });
+    const sc = K.space({ stars: 1500, seed: 311 });
     const curve = K.planet({ radius: 7.0, seed: 312, atmosphere: 0x629ee6 }); curve.position.set(0, -7.8, -2); sc.add(curve);
     const st1 = H.rocketModel({ r: 0.36, h1: 3.4, h2: 0, fins: true, legs: true, plume: true });
     st1.position.set(-1.5, 2.0, 0); st1.rotation.z = -0.35; sc.add(st1);
     const st2 = H.rocketModel({ r: 0.34, h1: 1.4, h2: 1.0, bodyCol: 0xf7f5ef, plume: true });
     st2.position.set(0.5, 3.4, 0); st2.rotation.z = -0.9; sc.add(st2);
+    H.put(sc, K.label('STAGE 1: 70% COST RETURNS', 0.95, '#8affb8'), -2.4, 0.5, 0.6);
+    H.put(sc, K.label('STAGE 2 TO 17,500 MPH', 0.95, '#8ce0ff'), 2.8, 4.6, 0.6);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       const sep = H.sseg(k, 0.25, 0.88);
@@ -1142,13 +1402,13 @@
     } };
   });
 
-  // S32 (b 195..203): Octaweb 9-Engine Thrust vs 1 Center Merlin Cannot Hover (TWR > 1.0)
+  // S32 (b 195..203): Octaweb 9-Engine Thrust Bay — Cutaway Force Check (1 Center Engine > Weight -> Cannot Hover!)
   K.reg('S32', { leftLabel: 'OCTAWEB BASE', rightLabel: 'PHYSICS TRAP', value: '1 ENGINE > WEIGHT', status: 'CANNOT HOVER!', statusColor: '#ffe07d', sub: 'MUST EXECUTE SUICIDE BURN' }, K => {
     const bt = H.meta('S32').beats;
     const sc = K.indoor({ wall: 0x161d2e, floor: 0x222836, window: false });
     sc.background = new THREE.Color(0x0f1422);
-    // Inverted base view showing 9 Octaweb bells arranged in octagon + central throttling Merlin flame!
-    sc.add(cyl(1.6, 1.6, 0.8, 0x262b34, 0, 4.2, -0.5, 16));
+    H.hangarShell(sc, { wall: 0x1f283b, floor: 0x222836, crane: true });
+    sc.add(cyl(1.65, 1.65, 0.85, 0x262b34, 0, 4.2, -0.5, 16));
     const plumes = [];
     for (let i = 0; i < 9; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -1165,138 +1425,158 @@
     } };
   });
 
-  // S33 (b 204..209): Animated Graph 2 (Normal Speed) — Hover-Slam / Suicide Burn Exact Zero-Zero Curve
+  // S33 (b 204..209): Animated Graph 2 — Hover-Slam / Suicide Burn Altitude-vs-Velocity Curve Inside Mission War-Room
   K.reg('S33', { leftLabel: 'GUIDANCE MATH', rightLabel: 'TOUCHDOWN', value: 'V=0 AT H=0', status: 'ZERO MARGIN FOR ERROR', statusColor: '#e8c56a', sub: 'TIMED TO THE MILLISECOND' }, K => {
     const bt = H.meta('S33').beats;
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    const cb = H.chartBoard({ w: 10.2, h: 4.8, title: 'HOVER-SLAM (SUICIDE BURN): ALTITUDE vs VELOCITY', yLabels: ['0M', '500M', '1KM', '2KM'], xLabels: ['T-12S', 'T-8S', 'IGNITION', 'T-2S', '0.0M'], bg: '#131d2e' });
+    H.dressRoom(sc, { seed: 331, artText: 'HOVER-SLAM TELEMETRY', rugColor: 0x162238, extraBooks: true });
+    const cb = H.chartBoard({ w: 9.8, h: 4.6, title: 'HOVER-SLAM (SUICIDE BURN): ALTITUDE vs VELOCITY', yLabels: ['0M', '500M', '1KM', '2KM'], xLabels: ['T-12S', 'T-8S', 'IGNITION', 'T-2S', '0.0M'], bg: '#131d2e' });
     cb.position.set(0, 2.65, -2.5); sc.add(cb);
-    const pts = [[-4.2, 4.4, -2.3], [-2.0, 3.0, -2.3], [0.0, 1.8, -2.3], [2.2, 1.15, -2.3], [4.2, 0.85, -2.3]];
+    const pts = [[-4.0, 4.2, -2.3], [-1.9, 2.9, -2.3], [0.0, 1.75, -2.3], [2.0, 1.15, -2.3], [4.0, 0.85, -2.3]];
     const dense = [];
     for (let s = 0; s < pts.length - 1; s++) for (let u = 0; u < 5; u++) dense.push([lerp(pts[s][0], pts[s + 1][0], u / 5), lerp(pts[s][1], pts[s + 1][1], u / 5), -2.3]);
     dense.push(pts[pts.length - 1]);
     const traj = H.curveLine({ pts: dense, color: 0x5ee09a, radius: 0.085, emissive: 0.55 }); sc.add(traj);
-    H.put(sc, K.label('ALT=0 & VEL=0 EXACT MATCH', 1.15, '#ffe07d'), 1.8, 3.6, -1.8);
+    H.put(sc, K.label('ALT=0 & VEL=0 EXACT MATCH', 1.1, '#ffe07d'), 1.8, 3.55, -1.8);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       traj.setProgress(bt[3] ? H.sseg(t, bt[0].t0, bt[3].t1) : k);
-      K.dolly(cam, k, [-2.2, 2.85, 10.4], [2.2, 2.85, 10.2], [0, 2.35, -1.0]);
+      K.dolly(cam, k, [-2.2, 2.85, 10.6], [2.2, 2.85, 10.4], [0, 2.35, -1.0]);
     } };
   });
 
-  // S34 (b 210..217): 2012–2013 Grasshopper in McGregor Texas Cornfield (2m -> 40m -> 300m Hop & Cowboy Mannequin)
+  // S34 (b 210..217): 2012–2013 Grasshopper in McGregor Texas Cornfield (Barn, Picket Fence, Silo, Cowboy Mannequin & Trees!)
   K.reg('S34', { leftLabel: 'MCGREGOR TX • 2012', rightLabel: 'HEIGHT', value: t => Math.round(lerp(2, 300, smooth(Math.sin(t * 0.45) * 0.5 + 0.5))) + ' METERS', status: 'GRASSHOPPER HOPS', statusColor: '#6de39b', sub: 'SLIDE AGAINST WIND & LAND' }, K => {
     const sc = K.outdoor({ skyTop: '#5690cc', skyBottom: '#f2e0bd', grass: 0x739c44 });
-    sc.add(K.fence(-7, -3.5, 14, 0x8f6b44));
-    sc.add(H.detailedHouse(-7.5, -8.5, { wall: 0xb33f32, roof: 0x454952, seed: 341 })); // Texas barn
+    sc.add(K.fence(-7.5, -3.5, 15, 0x8f6b44));
+    sc.add(H.detailedHouse(-7.5, -8.5, { wall: 0xb33f32, roof: 0x454952, carCol: 0xd4ccb8, seed: 341 }));
+    sc.add(cyl(1.0, 1.0, 4.2, 0xd4ccb8, -11.0, 2.1, -8.5, 12)); // Farm grain silo
+    [[5.5, -5.5], [7.8, -4.0], [-4.5, -6.5]].forEach(([tx, tz], i) => sc.add(K.tree(tx, tz, 1.4, 345 + i)));
     sc.add(cyl(2.2, 2.4, 0.2, 0x62666e, 0, 0.1, 0, 16));
     const hopper = H.rocketModel({ r: 0.34, h1: 2.8, h2: 0, legs: true, bodyCol: 0xf7f5ef, plume: true });
     hopper.position.set(0, 0.25, 0); sc.add(hopper);
+    const cowboy = K.person({ shirt: 0xd9483b, hair: 0x523620 }); cowboy.scale.setScalar(0.5); cowboy.position.set(1.2, 0.4, 0); hopper.add(cowboy);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       const hop = Math.sin(Math.min(Math.PI, k * Math.PI * 1.15));
       hopper.position.y = 0.25 + hop * 3.6;
       hopper.position.x = Math.sin(k * Math.PI * 2) * 0.9 * hop;
       hopper.flame.visible = hop > 0.02;
-      K.dolly(cam, k, [-3.4, 2.8, 9.2], [3.4, 2.8, 8.8], [hopper.position.x * 0.5, 1.8 + hop * 1.5, 0]);
+      K.dolly(cam, k, [-3.4, 2.8, 9.4], [3.4, 2.8, 9.0], [hopper.position.x * 0.5, 1.8 + hop * 1.5, 0]);
     } };
   });
 })(window.KAZ);
 
 // === 03_landings_block5_paradox.js ===
-// Part 3: S35 - S44 (Beats 218..294) — 2013-14 Atlantic Ocean Tests, 2015 Barge Explosions, Dec 21 2015 Landing Zone 1, Hawthorne Cheer, Apr 2016 Barge, 2017 B1021 Reflight, Block 5, Factory Paradox & Starlink Flywheel
+// Part 3 (Upgraded Rich 3D): S35 - S44 (Beats 218..294) — 2013-14 Atlantic Ocean Waves & Cold Gas Puffs, 2015 ASDS Failures, Dec 21 2015 LZ-1 Night Return, Hawthorne Control Room, Apr 2016 CRS-8 Sea Bullseye, Pad 39A Reflight, Block 5 Hangar, Factory Paradox & Starlink 7,000+ Loop
 (function (K) {
   const { THREE, clamp, smooth, lerp, ramp, rng, mat, glow, mesh, box, cyl, ball } = K;
   const H = K.U;
 
-  // S35 (b 218..228): 2013–2014 Ocean Water Tests — Nitrogen Flip, Grid Fins & Soft Upright Hover Over Whitecaps
+  // S35 (b 218..228): 2013–2014 Atlantic Swells — N2 Cold Gas Flip Puffs & Soft Hover Before Tip
   K.reg('S35', { leftLabel: '2013 — 2014', rightLabel: 'MILESTONE', value: 'SOFT WATER HOVER', status: 'BRAKED THROUGH MACH 5', statusColor: '#7be0ff', sub: 'COLD GAS THRUSTERS • THERMAL SHIELD' }, K => {
-    const sc = K.outdoor({ skyTop: '#264873', skyBottom: '#b8d4ea', grass: 0x1e5c8f });
-    const rk = H.rocketModel({ r: 0.38, h1: 4.0, h2: 0, legs: true, fins: true, plume: true });
+    const sc = K.outdoor({ skyTop: '#264873', skyBottom: '#b8d4ea', grass: 0x164a75 });
+    const waves = H.oceanWaves(sc, -0.5, 0x1d5d91, 14);
+    const rk = H.rocketModel({ r: 0.4, h1: 4.1, h2: 0, legs: true, fins: true, plume: true });
     rk.position.set(0, 4.0, -0.5); sc.add(rk);
-    const spray = cyl(1.8, 2.4, 0.25, 0xeef5fc, 0, 0.12, -0.5, 16); sc.add(spray);
+    const gasPuffL = ball(0.24, 0xf2f7fc, -0.65, 3.6, -0.5, 0, { emissive: 0xdbeeff, emissiveIntensity: 0.5 }); rk.add(gasPuffL);
+    const spray = cyl(1.9, 2.5, 0.25, 0xeef5fc, 0, 0.14, -0.5, 16); sc.add(spray);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2.5 + i) * 0.08; });
       const desc = H.sseg(k, 0.15, 0.78);
       rk.position.y = lerp(4.8, 0.4, desc);
+      gasPuffL.visible = k > 0.25 && k < 0.75; gasPuffL.scale.setScalar(0.7 + 0.4 * Math.sin(t * 14));
       if (k > 0.82) rk.rotation.z = lerp(0, 1.4, (k - 0.82) * 5.5);
       spray.scale.setScalar(0.8 + desc * 0.6 + 0.1 * Math.sin(t * 10));
-      K.dolly(cam, k, [-3.4, 2.8, 9.2], [3.2, 2.6, 8.8], [0, 1.8, -0.5]);
+      K.dolly(cam, k, [-3.4, 2.8, 9.4], [3.2, 2.6, 9.0], [0, 1.8, -0.5]);
     } };
   });
 
-  // S36 (b 229..238): 2015 Atlantic Drone Ship Failures (Jan Hydraulic Loss + Apr Stiction Tip-Over Fireballs)
+  // S36 (b 229..238): 2015 Atlantic Drone Ship Failures (Waves, Support Tugboat & Deck Explosion)
   K.reg('S36', {
     leftLabel: '2015 TESTS', rightLabel: 'BARGE TRIALS',
     value: t => (H.meta('S36').beats[6] && t >= H.meta('S36').beats[6].t0) ? 'APR: VALVE STICK' : 'JAN: HYDRAULIC LOSS',
     status: 'RAPID UNSCHEDULED DISASSEMBLY', statusColor: '#ff7a66', sub: 'OF COURSE I STILL LOVE YOU'
   }, K => {
-    const sc = K.outdoor({ skyTop: '#2b3b54', skyBottom: '#9eb8cf', grass: 0x16446b });
-    const ship = H.droneShip(6.6, 9.2); ship.position.set(0, 0.1, -0.5); sc.add(ship);
-    const rk = H.rocketModel({ r: 0.36, h1: 3.8, h2: 0, legs: true, fins: true, plume: true });
+    const sc = K.outdoor({ skyTop: '#24344d', skyBottom: '#9eb8cf', grass: 0x143d61 });
+    const waves = H.oceanWaves(sc, -0.5, 0x1b4d78, 14);
+    const ship = H.droneShip(6.6, 9.2); ship.position.set(0, 0.15, -0.5); sc.add(ship);
+    // Support tugboat standing off in background!
+    const tug = box(1.8, 0.65, 3.6, 0x9c3b32, 6.2, 0.35, -3.5); sc.add(tug);
+    sc.add(box(1.2, 0.85, 1.2, 0xf2ede0, 6.2, 1.0, -3.5));
+    const rk = H.rocketModel({ r: 0.38, h1: 3.9, h2: 0, legs: true, fins: true, plume: true });
     rk.position.set(0, 3.8, -0.5); sc.add(rk);
     const boom = ball(1.4, 0xff7a22, 0, 1.2, -0.5, 1, { emissive: 0xff4510, emissiveIntensity: 2.0 });
     boom.visible = false; sc.add(boom);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2.5 + i) * 0.08; });
       const tip = H.sseg(k, 0.3, 0.72);
       rk.position.y = lerp(4.4, 0.65, H.sseg(k, 0.05, 0.62));
       rk.rotation.z = tip * 1.15;
-      boom.visible = k > 0.68;
-      boom.scale.setScalar(0.6 + (k - 0.68) * 3.5);
-      K.dolly(cam, k, [-3.8, 3.4, 10.2], [3.6, 3.0, 9.6], [0, 1.5, -0.5]);
+      boom.visible = k > 0.68; boom.scale.setScalar(0.6 + (k - 0.68) * 3.5);
+      K.dolly(cam, k, [-3.8, 3.4, 10.6], [3.6, 3.0, 9.8], [0, 1.5, -0.5]);
     } };
   });
 
-  // S37 (b 239..246): December 21, 2015 (8:38 PM) — Orbcomm-2 First Historic Land Touchdown at LZ-1!
+  // S37 (b 239..246): Dec 21, 2015 (8:38 PM) — Landing Zone 1 Cape Night Target With Illuminated Perimeter & Searchlights
   K.reg('S37', { leftLabel: 'DEC 21, 2015', rightLabel: 'LANDING ZONE 1', value: 'UPRIGHT ON EARTH', status: 'FIRST ORBITAL RETURN!', statusColor: '#6de39b', sub: 'CAPE CANAVERAL • 8:38 PM' }, K => {
     const sc = K.outdoor({ mood: 'night', skyTop: '#070b1a', skyBottom: '#1c2a4d', fog: 0x10172b, grass: 0x262b34 });
-    // Illuminated Landing Zone 1 Target Pad!
-    sc.add(cyl(3.8, 4.0, 0.2, 0x3b424d, 0, 0.1, -0.5, 24));
-    { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.22, -0.5); _o.rotation.y = Math.PI / 4; sc.add(_o); }
-    { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.22, -0.5); _o.rotation.y = -Math.PI / 4; sc.add(_o); }
+    sc.add(cyl(4.2, 4.4, 0.22, 0x3b424d, 0, 0.11, -0.5, 24));
+    { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.24, -0.5); _o.rotation.y = Math.PI / 4; sc.add(_o); }
+    { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.24, -0.5); _o.rotation.y = -Math.PI / 4; sc.add(_o); }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      sc.add(ball(0.14, 0xfff0b0, Math.cos(a) * 4.0, 0.25, -0.5 + Math.sin(a) * 4.0, 0, { emissive: 0xffc660, emissiveIntensity: 2.0 }));
+    }
+    sc.add(box(1.4, 2.8, 1.2, 0x3b4454, -5.5, 1.4, -3.5)); // Fuel tank farm
     const rk = H.rocketModel({ r: 0.4, h1: 4.4, h2: 0, legs: true, fins: true, plume: true });
     rk.position.set(0, 5.5, -0.5); sc.add(rk);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       const desc = H.sseg(k, 0.15, 0.85);
-      rk.position.y = lerp(6.8, 0.48, desc);
+      rk.position.y = lerp(6.8, 0.52, desc);
       rk.flame.visible = desc < 0.94;
       rk.legs.forEach(l => { l.rotation.z = lerp(1.3, 0, H.sseg(desc, 0.55, 0.88)); });
-      K.dolly(cam, k, [-3.4, 3.2, 9.6], [3.0, 2.8, 9.0], [0, lerp(3.4, 1.8, desc), -0.5]);
+      K.dolly(cam, k, [-3.4, 3.2, 9.8], [3.0, 2.8, 9.2], [0, lerp(3.4, 1.8, desc), -0.5]);
     } };
   });
 
-  // S38 (b 247..248): Hawthorne Mission Control Erupts in Deafening Roar!
+  // S38 (b 247..248): Hawthorne Mission Control Room With Big Live Telemetry Screens & Glass Wall Onto Factory
   K.reg('S38', { leftLabel: 'HAWTHORNE HQ', rightLabel: 'REACTION', value: 'HISTORY MADE', status: 'MISSION CONTROL ROARS', statusColor: '#e8c56a', sub: 'FIRST RECOVERED ORBITAL BOOSTER' }, K => {
     const sc = K.indoor({ wall: 0x161f32, floor: 0x262e3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    // Curved consoles & 8 ecstatic engineers throwing both arms up!
+    H.hangarShell(sc, { wall: 0x1c2538, floor: 0x262e3d, crane: false });
+    const bigScr = K.sign('LZ-1 TOUCHDOWN CONFIRMED', 6.8, 2.0, { bg: '#0c211c', color: '#5ee09a' });
+    bigScr.position.set(0, 3.4, -4.5); sc.add(bigScr);
     for (let row = 0; row < 2; row++) {
-      sc.add(box(8.5, 0.78, 0.8, 0x3b4454, 0, 0.39, -1.5 + row * 1.8));
+      sc.add(box(8.8, 0.78, 0.8, 0x3b4454, 0, 0.39, -1.5 + row * 1.8));
       for (let c = -3; c <= 3; c += 2) {
         sc.add(box(0.75, 0.45, 0.08, 0x5ee09a, c, 1.05, -1.7 + row * 1.8, { emissive: 0x26a866, emissiveIntensity: 0.7 }));
         const eng = K.person({ shirt: [0x264873, 0x9c3f36, 0x3b7d5c, 0xd49635][Math.abs(c + row) % 4], hair: 0x2d1f16 });
         eng.position.set(c, 0, -0.9 + row * 1.8); eng.rotation.y = Math.PI;
-        eng.parts.armL.rotation.x = -2.6; eng.parts.armR.rotation.x = -2.6;
-        sc.add(eng);
+        eng.parts.armL.rotation.x = -2.6; eng.parts.armR.rotation.x = -2.6; sc.add(eng);
       }
     }
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.6, 2.8, 6.2], [2.6, 2.6, 5.8], [0, 1.5, -0.8]);
+      K.dolly(cam, k, [-2.6, 2.9, 6.8], [2.6, 2.7, 6.4], [0, 1.8, -1.2]);
     } };
   });
 
-  // S39 (b 249..250): April 8, 2016 — CRS-8 First Clean Atlantic Drone Ship Bullseye!
+  // S39 (b 249..250): April 8, 2016 — CRS-8 Conquers Atlantic Waves Onto Drone Ship Bullseye + Support Boat
   K.reg('S39', { leftLabel: 'APR 8, 2016', rightLabel: 'SEA LANDING', value: 'CRS-8 NAILED IT', status: 'BULLSEYE AT SEA!', statusColor: '#6de39b', sub: 'OF COURSE I STILL LOVE YOU' }, K => {
-    const sc = K.outdoor({ skyTop: '#3e7bb8', skyBottom: '#dcebf7', grass: 0x1b5a8c });
-    const ship = H.droneShip(6.6, 9.2); ship.position.set(0, 0.1, -0.5); sc.add(ship);
+    const sc = K.outdoor({ skyTop: '#3e7bb8', skyBottom: '#dcebf7', grass: 0x165180 });
+    const waves = H.oceanWaves(sc, -0.5, 0x1e6094, 14);
+    const ship = H.droneShip(6.6, 9.2); ship.position.set(0, 0.15, -0.5); sc.add(ship);
+    const tug = box(1.8, 0.65, 3.6, 0x264b75, -6.5, 0.35, -3.5); sc.add(tug);
     const rk = H.rocketModel({ r: 0.4, h1: 4.3, h2: 0, legs: true, fins: true, plume: true });
     rk.position.set(0, 4.5, -0.5); sc.add(rk);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2.5 + i) * 0.08; });
       const desc = H.sseg(k, 0.1, 0.82);
       rk.position.y = lerp(4.8, 0.72, desc);
       rk.flame.visible = desc < 0.9;
@@ -1304,80 +1584,89 @@
     } };
   });
 
-  // S40 (b 251..257): March 30, 2017 — Booster B1021 Historic Reflight (SES-10) on Pad 39A & 2nd Landing!
+  // S40 (b 251..257): March 30, 2017 — Pad 39A Lattice Tower Reflight (B1021) + Atlantic 2nd Landing
   K.reg('S40', { leftLabel: 'MAR 30, 2017', rightLabel: 'FLIGHT #2', value: 'BOOSTER B1021', status: 'PROVED REFLIGHT WORKS', statusColor: '#e8c56a', sub: 'LAUNCHED PAD 39A • LANDED TWICE' }, K => {
-    const sc = K.outdoor({ skyTop: '#264873', skyBottom: '#e5d4b3', grass: 0x456942 });
-    sc.add(box(5.0, 0.4, 4.0, 0x5c6470, -2.5, 0.2, -1.0));
-    sc.add(box(1.1, 6.2, 1.1, 0x3b4454, -4.0, 3.3, -1.0));
-    // Charred soot-banded B1021 booster launching on left, returning onto ship on right!
+    const sc = K.outdoor({ skyTop: '#264873', skyBottom: '#e5d4b3', grass: 0x265475 });
+    const waves = H.oceanWaves(sc, -1.0, 0x1e5c8c, 12);
+    sc.add(box(5.4, 0.45, 4.2, 0x5c6470, -2.5, 0.22, -1.0));
+    H.put(sc, H.gantryTower(6.4, 0x3b4454), -4.2, 0.45, -1.0);
     const b1021 = H.rocketModel({ r: 0.36, h1: 4.0, h2: 1.5, bodyCol: 0x8f8c86, legs: true, fins: true, plume: true });
-    b1021.position.set(-2.5, 0.4, -1.0); sc.add(b1021);
-    const ship = H.droneShip(4.8, 6.2); ship.position.set(3.5, 0.1, -1.0); sc.add(ship);
+    b1021.position.set(-2.5, 0.45, -1.0); sc.add(b1021);
+    const ship = H.droneShip(4.8, 6.2); ship.position.set(3.5, 0.15, -1.0); sc.add(ship);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      b1021.position.y = k < 0.5 ? 0.4 + k * 8.0 : lerp(4.4, 0.72, (k - 0.5) * 2);
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.06; });
+      b1021.position.y = k < 0.5 ? 0.45 + k * 8.0 : lerp(4.45, 0.72, (k - 0.5) * 2);
       b1021.position.x = k < 0.5 ? -2.5 : lerp(-2.5, 3.5, (k - 0.5) * 2);
-      K.dolly(cam, k, [-3.4, 3.2, 9.8], [3.4, 3.2, 9.4], [0.5, 2.2, -1.0]);
+      K.dolly(cam, k, [-3.4, 3.2, 10.2], [3.4, 3.2, 9.8], [0.5, 2.2, -1.0]);
     } };
   });
 
-  // S41 (b 258..263): 2018 Block 5 Engineering Showcase (Heat Shield, Titanium Grid Fins, Folding Legs, Inconel Pumps)
+  // S41 (b 258..263): 2018 Block 5 Cleanroom Hangar With Overhead Crane, Techs & Engineering Callouts
   K.reg('S41', { leftLabel: '2018 • BLOCK 5', rightLabel: 'ENDURANCE', value: '10 — 100 FLIGHTS', status: 'TITANIUM • INCONEL', statusColor: '#e8c56a', sub: 'ZERO HARDWARE SWAPS FOR 10 FLIGHTS' }, K => {
     const sc = K.indoor({ wall: 0x1a2234, floor: 0x323847, window: false });
     sc.background = new THREE.Color(0x111726);
-    const b5 = H.rocketModel({ r: 0.48, h1: 4.6, h2: 0, bodyCol: 0xf4f2eb, interCol: 0x16181e, legs: true, fins: true });
-    b5.position.set(0, 0.4, -0.5); sc.add(b5);
+    H.hangarShell(sc, { wall: 0x263245, floor: 0x353c4a, crane: true });
+    const b5 = H.rocketModel({ r: 0.5, h1: 4.6, h2: 0, bodyCol: 0xf4f2eb, interCol: 0x16181e, legs: true, fins: true });
+    b5.position.set(0, 0.45, -0.5); sc.add(b5);
+    sc.add(box(2.0, 1.2, 0.8, 0x3b4454, -4.5, 0.6, -2.5)); // Tech cart
+    [-3.8, 3.8].forEach((tx, i) => { const tk = K.person({ shirt: 0x2f75b8, hair: 0x2a1d14 }); tk.position.set(tx, 0, 1.0); tk.rotation.y = i ? -1.1 : 1.1; sc.add(tk); });
     H.put(sc, K.label('FORGED TITANIUM GRID FINS', 1.05, '#ffe07d'), -3.2, 4.2, -0.5);
     H.put(sc, K.label('FOLDING CARBON LEGS', 1.05, '#8affb8'), 3.2, 1.35, -0.5);
     H.put(sc, K.label('INCONEL TURBOPUMPS', 1.05, '#8ce0ff'), -3.2, 1.35, -0.5);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       b5.rotation.y = t * 0.45;
-      K.dolly(cam, k, [-3.0, 2.8, 8.6], [3.0, 2.8, 8.4], [0, 2.5, -0.5]);
+      K.dolly(cam, k, [-3.0, 2.8, 8.8], [3.0, 2.8, 8.6], [0, 2.5, -0.5]);
     } };
   });
 
-  // S42 (b 264..271): Turnaround Collapse (<14 Days) & 26-Flight Boosters (>80% Global Mass Chart)
+  // S42 (b 264..271): Turnaround Collapse Chart (<14 Days) Inside Launch Operations Room With Rocket Mockups
   K.reg('S42', { leftLabel: '2024 — 2025', rightLabel: 'CADENCE', value: '< 14 DAYS TURNAROUND', status: '26+ FLIGHTS / BOOSTER', statusColor: '#6de39b', sub: 'MORE MASS THAN WORLD COMBINED' }, K => {
-    const bt = H.meta('S42').beats;
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    const cb = H.chartBoard({ w: 10.2, h: 4.8, title: 'BOOSTER TURNAROUND DAYS: 365 DAYS -> < 14 DAYS', yLabels: ['0D', '100D', '200D', '365D'], xLabels: ['2017', '2019', '2021', '2023', '2025'], bg: '#131d2e' });
+    H.dressRoom(sc, { seed: 421, artText: 'RAPID CADENCE CONTROL', rugColor: 0x162238, extraBooks: true });
+    const cb = H.chartBoard({ w: 9.8, h: 4.6, title: 'BOOSTER TURNAROUND DAYS: 365 DAYS -> < 14 DAYS', yLabels: ['0D', '100D', '200D', '365D'], xLabels: ['2017', '2019', '2021', '2023', '2025'], bg: '#131d2e' });
     cb.position.set(0, 2.65, -2.5); sc.add(cb);
-    const bars = [3.6, 1.6, 0.95, 0.45, 0.22].map((h, i) => {
+    const bars = [3.4, 1.6, 0.95, 0.45, 0.22].map((h, i) => {
       const b = box(0.95, h, 0.95, i > 2 ? 0x5ee09a : 0x5fa4e6, -3.2 + i * 1.6, 0.2 + h / 2, 0.2);
       sc.add(b); return b;
     });
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       bars.forEach((b, i) => { b.visible = k > i * 0.14; });
-      K.dolly(cam, k, [-2.2, 2.85, 10.4], [2.2, 2.85, 10.2], [0, 2.35, -1.0]);
+      K.dolly(cam, k, [-2.2, 2.85, 10.6], [2.2, 2.85, 10.4], [0, 2.35, -1.0]);
     } };
   });
 
-  // S43 (b 272..282): The Hidden Business Paradox — Reusability Starves Your Own Factory Line!
+  // S43 (b 272..282): Hawthorne Megafactory Paradox — Assembly Bays & Overhead Crane Frozen While 5 Reused Boosters Fly!
   K.reg('S43', { leftLabel: 'ECONOMIC PARADOX', rightLabel: 'FACTORY TRAP', value: 'IDLE FACTORY LINE', status: 'ONLY 25 LAUNCHES / YR', statusColor: '#ff7a66', sub: '5 REUSED ROCKETS SERVE ENTIRE GLOBE' }, K => {
     const sc = K.indoor({ wall: 0x2e2222, floor: 0x3b3530, window: false });
     sc.background = new THREE.Color(0x1c1414);
-    sc.add(box(9.5, 0.4, 2.2, 0x3b4454, 0, 0.2, -0.5)); // Frozen factory assembly track
-    for (let i = -3; i <= 3; i += 2) {
-      sc.add(box(1.1, 1.4, 1.1, 0x525a66, i, 1.1, -0.5));
+    H.hangarShell(sc, { wall: 0x3b2828, floor: 0x3b3530, crane: true });
+    sc.add(box(11.0, 0.35, 3.2, 0x3b4454, 0, 0.18, -0.8)); // Assembly track cradles
+    [-3.2, 0, 3.2].forEach(bx => {
+      const tank = cyl(0.55, 0.55, 2.4, 0xd8dce4, bx, 1.0, -0.8, 12); tank.rotation.z = Math.PI / 2; sc.add(tank);
+    });
+    for (let i = -2; i <= 2; i += 2) {
+      const tk = K.person({ shirt: 0x525a66, hair: 0x2a1d14 }); tk.position.set(i, 0, 1.4); sc.add(tk);
     }
-    H.put(sc, K.label('REVENUE SHRINKS WITHOUT NEW DEMAND', 1.2, '#ff9885'), 0, 3.2, -0.5);
+    H.put(sc, K.label('REVENUE SHRINKS WITHOUT NEW DEMAND', 1.2, '#ff9885'), 0, 3.6, -0.5);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.6, 2.6, 7.6], [2.6, 2.4, 7.2], [0, 1.6, -0.5]);
+      K.dolly(cam, k, [-2.8, 2.7, 8.4], [2.8, 2.5, 8.0], [0, 1.7, -0.8]);
     } };
   });
 
-  // S44 (b 283..294): May 2019 Starlink Flywheel — 60-Sat Batches Weaving 7,000+ Orbital Internet Ring
+  // S44 (b 283..294): May 2019 Starlink Flywheel — Detailed Multi-Wing Solar Satellites Ringing Earth + Starship Fund
   K.reg('S44', { leftLabel: 'MAY 2019', rightLabel: 'OWN CUSTOMER', value: 'STARLINK • 7,000+', status: 'RECURRING BILLIONS', statusColor: '#6de39b', sub: 'REUSE -> STARLINK -> CASH FOR STARSHIP' }, K => {
     const sc = K.space({ stars: 1800, seed: 441 });
     const earth = K.planet({ radius: 2.5, seed: 442, atmosphere: 0x7ab4ff }); sc.add(earth);
     const sats = [];
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const st = box(0.24, 0.08, 0.42, 0x6de39b, Math.cos(a) * 3.5, Math.sin(a * 2) * 1.1, Math.sin(a) * 3.5, { emissive: 0x2ca864, emissiveIntensity: 0.7 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const st = H.satelliteModel(0.45);
+      st.position.set(Math.cos(a) * 3.6, Math.sin(a * 2) * 1.1, Math.sin(a) * 3.6);
       sc.add(st); sats.push({ m: st, a, i });
     }
     const cam = K.camera(39);
@@ -1385,8 +1674,9 @@
       earth.rotation.y = t * 0.25;
       sats.forEach(s => {
         const ang = s.a + t * 0.65;
-        s.m.position.set(Math.cos(ang) * 3.5, Math.sin(ang * 2 + s.i) * 1.2, Math.sin(ang) * 3.5);
-        s.m.visible = k > s.i * 0.03;
+        s.m.position.set(Math.cos(ang) * 3.6, Math.sin(ang * 2 + s.i) * 1.2, Math.sin(ang) * 3.6);
+        s.m.rotation.y = -ang;
+        s.m.visible = k > s.i * 0.04;
       });
       K.dolly(cam, k, [-3.4, 2.6, 9.2], [3.4, 2.6, 8.8], [0, 0, 0]);
     } };
@@ -1394,82 +1684,96 @@
 })(window.KAZ);
 
 // === 04_starlink_starship_epilogue.js ===
-// Part 4: S45 - S52 (Beats 295..341) — Upper Stage $10M Burn-Up, Boca Chica Starbase 400ft Giant, 304L Steel vs Carbon Fiber, Methane Raptor, Oct 13 2024 Mechazilla Catch, Cost/kg Collapse Curve, $100/kg Future & Final Frontier
+// Part 4 (Upgraded Rich 3D): S45 - S52 (Beats 295..341) — Fairing Net Boat & Upper Stage Loss, Boca Chica 400ft Starbase Tank Farm, 304L Steel Lab, McGregor Test Stand Methane vs Kerosene, Oct 13 2024 Mechazilla Catch, Cost/Kg War-Room Curve, Orbital Lab & Lunar Base, Mars Sunrise
 (function (K) {
   const { THREE, clamp, smooth, lerp, ramp, rng, mat, glow, mesh, box, cyl, ball } = K;
   const H = K.U;
 
-  // S45 (b 295..298): Remaining Flaw — Caught Fairings vs $10M Upper Stage Burning in Atmosphere
+  // S45 (b 295..298): Remaining Flaw — Parachute Fairing Caught on Net Ship vs $10M Upper Stage Burning Up
   K.reg('S45', { leftLabel: 'MISSING PIECE', rightLabel: 'STILL LOST', value: '$10M UPPER STAGE', status: 'BURNS IN PACIFIC', statusColor: '#ff7a66', sub: 'FAIRINGS CAUGHT • STAGE 2 LOST' }, K => {
     const sc = K.outdoor({ mood: 'dusk', skyTop: '#162447', skyBottom: '#d98a5c', grass: 0x16446b });
-    const ship = H.droneShip(4.8, 6.2); ship.position.set(-2.5, 0.1, 0); sc.add(ship);
-    sc.add(box(1.4, 0.45, 0.7, 0xf2efe6, -2.5, 0.85, 0)); // Caught fairing half
-    const st2 = cyl(0.38, 0.38, 2.2, 0xf7f5ef, 2.8, 3.6, -1.0, 12); st2.rotation.z = 0.65; sc.add(st2);
-    const glowBall = ball(0.65, 0xff6a22, 2.8, 3.6, -1.0, 1, { emissive: 0xff4510, emissiveIntensity: 1.8 }); sc.add(glowBall);
+    const waves = H.oceanWaves(sc, -0.5, 0x184b75, 14);
+    const ship = H.droneShip(4.8, 6.2); ship.position.set(-2.5, 0.15, 0); sc.add(ship);
+    // Fairing shell with parachute canopy gently descending onto boat
+    const fPar = new THREE.Group();
+    fPar.add(box(1.4, 0.4, 0.7, 0xf2efe6, 0, 0, 0));
+    fPar.add(mesh(new THREE.SphereGeometry(1.1, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mat(0xe89c38), 0, 1.5, 0));
+    fPar.position.set(-2.5, 1.2, 0); sc.add(fPar);
+    // Detailed Stage 2 burning up over right ocean!
+    const st2 = H.rocketModel({ r: 0.38, h1: 2.0, h2: 0, bodyCol: 0xf7f5ef }); st2.rotation.z = 0.7; st2.position.set(2.8, 3.6, -1.0); sc.add(st2);
+    const glowBall = ball(0.7, 0xff6a22, 2.8, 3.6, -1.0, 1, { emissive: 0xff4510, emissiveIntensity: 1.8 }); sc.add(glowBall);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
+      waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2.2 + i) * 0.06; });
+      fPar.position.y = lerp(2.8, 0.85, smooth(k));
       st2.position.y = lerp(4.8, 1.2, smooth(k)); glowBall.position.y = st2.position.y;
-      K.dolly(cam, k, [-3.4, 2.8, 9.2], [3.2, 2.8, 8.8], [0, 2.2, -0.5]);
+      K.dolly(cam, k, [-3.4, 2.8, 9.4], [3.2, 2.8, 9.0], [0, 2.2, -0.5]);
     } };
   });
 
-  // S46 (b 299..304): South Texas Boca Chica Starbase — 400ft 304L Stainless Steel Starship vs Saturn V
+  // S46 (b 299..304): Boca Chica Starbase Tank Farm, Palms, Orbital Mount & 400-ft Flaps Starship vs Saturn V
   K.reg('S46', { leftLabel: 'BOCA CHICA • TX', rightLabel: 'HEIGHT', value: '~400 FT STARSHIP', status: '304L STAINLESS STEEL', statusColor: '#7be0ff', sub: '2× SATURN V THRUST • WELDED IN TEXAS SUN' }, K => {
     const sc = K.outdoor({ skyTop: '#3e7bb8', skyBottom: '#f2e0bd', grass: 0xb89c6a });
-    sc.add(H.palmTree(-6.5, -3.5, 1.2, 461)); sc.add(H.palmTree(6.8, -3.5, 1.2, 462));
-    sc.add(box(11, 0.35, 5.5, 0x62666e, 0, 0.18, -1.5));
-    // Old Saturn V silhouette vs Gleaming Stainless Steel 400ft Starship + Super Heavy!
-    H.put(sc, H.rocketModel({ r: 0.42, h1: 3.8, h2: 1.4, bodyCol: 0xd8d4c8 }), -2.8, 0.35, -1.5);
-    H.put(sc, K.label('SATURN V', 0.95, '#aeb9cc'), -2.8, 6.2, -1.5);
-    H.put(sc, H.rocketModel({ r: 0.62, h1: 4.5, h2: 2.2, steel: true, bodyCol: 0xd4dbe6 }), 1.8, 0.35, -1.5);
-    H.put(sc, K.label('STARSHIP + SUPER HEAVY (400 FT)', 1.15, '#ffe07d'), 1.8, 7.8, -1.5);
+    sc.add(H.palmTree(-7.5, -3.5, 1.25, 461)); sc.add(H.palmTree(7.5, -3.5, 1.25, 462));
+    // Cryo Tank Farm Cylinders beside pad!
+    [-5.8, -4.6].forEach(tx => sc.add(cyl(0.45, 0.45, 2.8, 0xf2f0e8, tx, 1.4, -3.5, 12)));
+    sc.add(box(11, 0.4, 5.5, 0x62666e, 0, 0.2, -1.5));
+    H.put(sc, H.rocketModel({ r: 0.44, h1: 3.6, h2: 1.5, saturn: true, nNozzles: 5 }), -2.6, 0.4, -1.5);
+    H.put(sc, K.label('SATURN V', 0.95, '#aeb9cc'), -2.6, 6.2, -1.5);
+    H.put(sc, H.gantryTower(7.6, 0x2c323d), 4.0, 0.4, -1.5);
+    H.put(sc, H.rocketModel({ r: 0.64, h1: 4.4, h2: 2.4, steel: true, flaps: true, bodyCol: 0xd4dbe6 }), 1.8, 0.4, -1.5);
+    H.put(sc, K.label('STARSHIP + SUPER HEAVY (400 FT)', 1.15, '#ffe07d'), 1.8, 8.2, -1.5);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-3.6, 3.6, 11.4], [3.4, 4.0, 11.0], [-0.4, 3.4, -1.5]);
+      K.dolly(cam, k, [-3.6, 3.6, 11.8], [3.4, 4.0, 11.4], [-0.4, 3.4, -1.5]);
     } };
   });
 
-  // S47 (b 305..308): Thermal Lab — Why 304L Steel Beats Carbon Fiber (Strength in Cryo & Heat + Hex Tiles)
+  // S47 (b 305..308): Thermal Lab Bunker — Carbon Fiber Cracking vs Cryo/Torch-Tested 304L Steel With Hex Tiles
   K.reg('S47', { leftLabel: 'MATERIALS SCIENCE', rightLabel: 'CHOICE', value: 'STEEL OVER CARBON', status: 'STRONGER AT CRYO LOX', statusColor: '#6de39b', sub: 'MINIMAL BLACK HEX THERMAL TILES' }, K => {
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    // Left crumbling charred carbon bar vs Right gleaming stainless steel plate holding bright flame + frost!
-    const carb = box(1.8, 2.8, 0.4, 0x22252c, -2.5, 1.8, -0.5); sc.add(carb);
-    H.put(sc, K.label('CARBON FIBER: CRACKS', 1.05, '#ff8e7a'), -2.5, 3.8, -0.5);
-    const stl = box(1.8, 2.8, 0.4, 0xcbd2dc, 2.5, 1.8, -0.5, { metalness: 0.75, roughness: 0.25 }); sc.add(stl);
-    H.put(sc, K.label('304L STEEL: UNSHAKEN', 1.05, '#8affb8'), 2.5, 3.8, -0.5);
+    H.hangarShell(sc, { wall: 0x1f283b, floor: 0x262d3d, crane: true });
+    // Testing rig clamps left & right
+    sc.add(box(2.2, 0.6, 1.4, 0x3b4454, -2.5, 0.3, -0.5));
+    const carb = box(1.8, 2.7, 0.4, 0x22252c, -2.5, 1.95, -0.5); sc.add(carb);
+    H.put(sc, K.label('CARBON FIBER: CRACKS', 1.05, '#ff8e7a'), -2.5, 3.9, -0.5);
+    sc.add(box(2.2, 0.6, 1.4, 0x3b4454, 2.5, 0.3, -0.5));
+    const stl = box(1.8, 2.7, 0.4, 0xcbd2dc, 2.5, 1.95, -0.5, { metalness: 0.78, roughness: 0.22 }); sc.add(stl);
+    // Hex thermal tile sample overlay
+    for (let hy = 1.0; hy <= 2.6; hy += 0.55) sc.add(box(0.5, 0.42, 0.45, 0x1a1c22, 2.1, hy, -0.45));
+    H.put(sc, K.label('304L STEEL: UNSHAKEN', 1.05, '#8affb8'), 2.5, 3.9, -0.5);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       carb.rotation.z = k > 0.4 ? Math.sin(t * 16) * 0.05 : 0;
-      K.dolly(cam, k, [-2.6, 2.4, 7.2], [2.6, 2.4, 6.8], [0, 2.0, -0.5]);
+      K.dolly(cam, k, [-2.6, 2.4, 7.6], [2.6, 2.4, 7.2], [0, 2.0, -0.5]);
     } };
   });
 
-  // S48 (b 309..312): Propellant Breakthrough — Sooty Kerosene vs Clean Blue-Violet Methane Raptor (Made on Mars)
+  // S48 (b 309..312): Concrete McGregor Static-Fire Test Rig — Smoky Kerosene vs Clean Methane Raptor + Mars CH4!
   K.reg('S48', { leftLabel: 'RAPTOR ENGINE', rightLabel: 'PROPELLANT', value: 'METHANE (CH4)', status: 'ZERO SOOT • MADE ON MARS', statusColor: '#7be0ff', sub: 'FULL-FLOW STAGED COMBUSTION' }, K => {
-    const sc = K.indoor({ wall: 0x161d2e, floor: 0x222836, window: false });
-    sc.background = new THREE.Color(0x0d121f);
-    // Left orange-black smoking nozzle vs Right crystalline blue-violet Mach-diamond Raptor!
-    sc.add(cyl(0.35, 0.65, 1.2, 0x3b3530, -2.5, 3.5, -0.5, 12));
-    { const _o = mesh(new THREE.ConeGeometry(0.6, 1.8, 10), mat(0xff7a22, { emissive: 0xd94810, emissiveIntensity: 1.5 }), -2.5, 2.0, -0.5); _o.rotation.x = Math.PI; sc.add(_o); }
-    H.put(sc, K.label('KEROSENE: SOOT BUILDUP', 1.0, '#ff9885'), -2.5, 0.65, -0.5);
-
-    sc.add(cyl(0.35, 0.65, 1.2, 0x8f98a8, 2.5, 3.5, -0.5, 12));
-    { const _o = mesh(new THREE.ConeGeometry(0.55, 2.0, 12), mat(0x5ea8ff, { emissive: 0x3b8ce0, emissiveIntensity: 2.0 }), 2.5, 1.9, -0.5); _o.rotation.x = Math.PI; sc.add(_o); }
-    H.put(sc, K.label('RAPTOR CH4: CLEAN & MARS-READY', 1.0, '#8ce0ff'), 2.5, 0.65, -0.5);
+    const sc = K.outdoor({ skyTop: '#162038', skyBottom: '#c9a679', grass: 0x6e6548 });
+    sc.add(box(12, 1.2, 3.8, 0x525864, 0, 3.6, -2.5)); // Concrete test stand bridge
+    sc.add(box(2.0, 3.6, 2.4, 0x454c59, -4.5, 1.8, -2.5)); sc.add(box(2.0, 3.6, 2.4, 0x454c59, 4.5, 1.8, -2.5));
+    // Left smoky kerosene engine vs Clean diamond blue-violet Raptor Methane
+    sc.add(cyl(0.36, 0.68, 1.2, 0x3b3530, -2.2, 2.6, -2.2, 12));
+    { const _o = mesh(new THREE.ConeGeometry(0.62, 1.9, 10), mat(0xff7a22, { emissive: 0xd94810, emissiveIntensity: 1.5 }), -2.2, 1.1, -2.2); _o.rotation.x = Math.PI; sc.add(_o); }
+    H.put(sc, K.label('KEROSENE: SOOT', 1.0, '#ff9885'), -2.2, 4.8, -2.2);
+    sc.add(cyl(0.36, 0.68, 1.2, 0x8f98a8, 2.2, 2.6, -2.2, 12));
+    { const _o = mesh(new THREE.ConeGeometry(0.55, 2.0, 12), mat(0x5ea8ff, { emissive: 0x3b8ce0, emissiveIntensity: 2.0 }), 2.2, 1.0, -2.2); _o.rotation.x = Math.PI; sc.add(_o); }
+    H.put(sc, K.label('METHANE RAPTOR: CLEAN', 1.0, '#8ce0ff'), 2.2, 4.8, -2.2);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-2.8, 2.4, 7.6], [2.8, 2.4, 7.2], [0, 2.1, -0.5]);
+      K.dolly(cam, k, [-2.8, 2.6, 8.2], [2.8, 2.6, 7.8], [0, 2.2, -2.2]);
     } };
   });
 
-  // S49 (b 313..321): October 13, 2024 — IFT-5 Historic Mechazilla Chopstick Mid-Air Booster Catch!
+  // S49 (b 313..321): October 13, 2024 — IFT-5 Boca Chica Lattice Mechazilla Tower Catching Super Heavy!
   K.reg('S49', { leftLabel: 'OCT 13, 2024', rightLabel: 'STARSHIP IFT-5', value: 'MID-AIR CATCH!', status: 'ZERO LEGS • ZERO CRANE', statusColor: '#e8c56a', sub: '71M BOOSTER LOCKED IN MECHAZILLA ARMS' }, K => {
-    const bt = H.meta('S49').beats;
     const sc = K.outdoor({ skyTop: '#2b528c', skyBottom: '#f2c88f', grass: 0xb89c6a });
-    sc.add(box(12, 0.4, 6.0, 0x5c6470, 0, 0.2, -1.5));
-    // Monumental Mechazilla Truss Tower + twin clamping steel chopsticks catching legless 71m booster!
-    sc.add(box(1.5, 7.8, 1.5, 0x262b34, 2.4, 4.1, -1.5));
+    sc.add(box(12, 0.45, 6.2, 0x5c6470, 0, 0.22, -1.5));
+    sc.add(cyl(1.4, 1.5, 0.85, 0x3b424d, -0.2, 0.85, -1.5, 12)); // Orbital Launch Mount ring!
+    H.put(sc, H.gantryTower(8.0, 0x262b34), 2.5, 0.45, -1.5);
     const armL = box(2.8, 0.35, 0.35, 0x454d59, 0.7, 5.2, -0.8); sc.add(armL);
     const armR = box(2.8, 0.35, 0.35, 0x454d59, 0.7, 5.2, -2.2); sc.add(armR);
     const sh = H.rocketModel({ r: 0.56, h1: 4.8, h2: 0, steel: true, bodyCol: 0xd0d6de, fins: true, plume: true });
@@ -1489,7 +1793,7 @@
     } };
   });
 
-  // S50 (b 322..329): Animated Graph 3 (Normal Speed) — Cost/Kg Long Arc ($50,000 Apollo -> $2,000 Falcon 9 -> ~$100 Starship)
+  // S50 (b 322..329): Cost/Kg Long Arc Chart + Animated Trajectory & Bookcase War-Room Dressing
   K.reg('S50', {
     leftLabel: '1969 — 2026', rightLabel: 'COST / KG',
     value: t => {
@@ -1503,49 +1807,53 @@
     const bt = H.meta('S50').beats;
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x0f1522);
-    const cb = H.chartBoard({ w: 10.2, h: 4.8, title: 'LAUNCH COST PER KG COLLAPSE (1969 — 2026)', yLabels: ['$0', '$2K', '$25K', '$50K'], xLabels: ['1969 APOLLO', '2017 FALCON 9', 'STARSHIP GOAL'], bg: '#131d2e' });
+    H.dressRoom(sc, { seed: 501, artText: 'ORBITAL COST CURVE', rugColor: 0x162238, extraBooks: true });
+    const cb = H.chartBoard({ w: 9.8, h: 4.6, title: 'LAUNCH COST PER KG COLLAPSE (1969 — 2026)', yLabels: ['$0', '$2K', '$25K', '$50K'], xLabels: ['1969 APOLLO', '2017 FALCON 9', 'STARSHIP GOAL'], bg: '#131d2e' });
     cb.position.set(0, 2.65, -2.5); sc.add(cb);
-    const b1 = box(1.3, 3.2, 1.3, 0xff7a66, -3.2, 1.6, 0.2); sc.add(b1);
-    H.put(sc, K.label('$50,000/KG', 1.05, '#ff9885'), -3.2, 3.65, 0.2);
-    const b2 = box(1.3, 0.55, 1.3, 0x5fa4e6, 0, 0.28, 0.2); sc.add(b2);
-    H.put(sc, K.label('<$2,000/KG', 1.05, '#8ce0ff'), 0, 1.25, 0.2);
-    const b3 = box(1.3, 0.16, 1.3, 0x5ee09a, 3.2, 0.08, 0.2, { emissive: 0x1e7d4a, emissiveIntensity: 0.6 }); sc.add(b3);
-    H.put(sc, K.label('~$100/KG', 1.15, '#8affb8'), 3.2, 0.85, 0.2);
+    const b1 = box(1.25, 3.2, 1.25, 0xff7a66, -3.2, 1.6, 0.2); sc.add(b1);
+    H.put(sc, K.label('$50,000/KG', 1.0, '#ff9885'), -3.2, 3.65, 0.2);
+    const b2 = box(1.25, 0.55, 1.25, 0x5fa4e6, 0, 0.28, 0.2); sc.add(b2);
+    H.put(sc, K.label('<$2,000/KG', 1.0, '#8ce0ff'), 0, 1.25, 0.2);
+    const b3 = box(1.25, 0.16, 1.25, 0x5ee09a, 3.2, 0.08, 0.2, { emissive: 0x1e7d4a, emissiveIntensity: 0.6 }); sc.add(b3);
+    H.put(sc, K.label('~$100/KG', 1.1, '#8affb8'), 3.2, 0.85, 0.2);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       b2.visible = bt[2] ? t >= bt[2].t0 : k > 0.3;
       b3.visible = bt[4] ? t >= bt[4].t0 : k > 0.6;
-      K.dolly(cam, k, [-2.2, 2.85, 10.4], [2.2, 2.85, 10.2], [0, 2.35, -1.0]);
+      K.dolly(cam, k, [-2.2, 2.85, 10.6], [2.2, 2.85, 10.4], [0, 2.35, -1.0]);
     } };
   });
 
-  // S51 (b 330..334): What $100/kg Unlocks — Zero-G Optical Fiber Orbital Lab & Lunar Shipping Container Base
+  // S51 (b 330..334): $100/kg Orbital Industry & Lunar Crater Cargo Terminal With Landed Starship & Solar Arrays
   K.reg('S51', { leftLabel: '$100 / KG FUTURE', rightLabel: 'CIVILIZATION', value: 'ORBITAL INDUSTRY', status: 'LUNAR CARGO & LABS', statusColor: '#7be0ff', sub: 'BREAKING OUT OF ONE CRADLE' }, K => {
-    const sc = K.outdoor({ skyTop: '#070b1a', skyBottom: '#1c263b', grass: 0x8f949e }); // Lunar gray regolith
-    sc.add(box(2.8, 1.4, 2.4, 0xd8dce4, -3.2, 0.7, -0.5)); // Lunar modular container base
-    sc.add(box(2.2, 1.2, 2.2, 0xe8c56a, 2.8, 0.6, -0.5)); // Cargo shipment containers
-    H.put(sc, H.rocketModel({ r: 0.48, h1: 3.6, h2: 1.8, steel: true, legs: true }), 0, 0.3, -3.5);
+    const sc = K.outdoor({ skyTop: '#070b1a', skyBottom: '#1c263b', grass: 0x8f949e });
+    sc.add(K.mountain(-7.5, -10, 1.4, 0x6b707a)); sc.add(K.mountain(8.0, -11, 1.5, 0x737882));
+    // Pressurized Habitat Domes, Cargo Containers & Solar Arrays beside Lunar Cargo Starship!
+    sc.add(box(2.8, 1.4, 2.4, 0xd8dce4, -3.5, 0.7, -0.5));
+    sc.add(box(2.2, 0.06, 1.1, 0x265c9c, -3.5, 1.5, 1.5)); // Solar wing!
+    sc.add(box(1.9, 1.1, 1.9, 0xe8c56a, 3.2, 0.55, -0.5));
+    H.put(sc, H.rocketModel({ r: 0.5, h1: 3.6, h2: 1.9, steel: true, flaps: true, legs: true }), 0, 0.3, -3.2);
+    const rover = K.car(0xf2efe6); rover.scale.setScalar(0.55); rover.position.set(1.2, 0, 1.2); sc.add(rover);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-3.4, 2.6, 8.8], [3.2, 2.6, 8.4], [0, 1.6, -1.5]);
+      K.dolly(cam, k, [-3.4, 2.7, 9.2], [3.2, 2.7, 8.8], [0, 1.7, -1.4]);
     } };
   });
 
-  // S52 (b 335..341): Grand Closing Epilogue — Multi-Planetary Sunrise (Refusing to Throw Away What We Built)
+  // S52 (b 335..341): Grand Closing Mars Sunrise — Gleaming Starship, Pressurized Glass Bio-Domes, Solar Farms & Interplanetary Horizon
   K.reg('S52', { leftLabel: 'CONCLUSION', rightLabel: 'SPACEX LEGACY', value: 'RETURNING MACHINES', status: 'INTERPLANETARY SPECIES', statusColor: '#e8c56a', sub: 'DON\'T BURN THE WAGONS AT TOWN\'S EDGE' }, K => {
     const sc = K.outdoor({ mood: 'dusk', skyTop: '#101d3b', skyBottom: '#f29f66', fog: 0xd98454, grass: 0x9c482e });
     sc.add(K.mountain(-10, -14, 1.6, 0x733220)); sc.add(K.mountain(10, -15, 1.7, 0x7d3724));
     sc.add(box(6.5, 0.35, 6.5, 0x5c6470, 0, 0.18, -1.5));
-    // Gleaming Silver Starship standing ready & refueled between sunlit Mars glass habitats!
-    H.put(sc, H.rocketModel({ r: 0.56, h1: 4.5, h2: 2.0, steel: true, legs: true }), 0, 0.35, -1.5);
+    H.put(sc, H.rocketModel({ r: 0.58, h1: 4.5, h2: 2.1, steel: true, flaps: true, legs: true }), 0, 0.35, -1.5);
     [-4.5, 4.5].forEach(hx => {
-      const dome = mesh(new THREE.SphereGeometry(1.45, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xa8e0ff, { transparent: true, opacity: 0.42 }), hx, 0.1, -0.5);
-      sc.add(dome);
+      sc.add(mesh(new THREE.SphereGeometry(1.45, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xa8e0ff, { transparent: true, opacity: 0.42 }), hx, 0.1, -0.5));
       sc.add(cyl(1.5, 1.6, 0.25, 0xe6e0d4, hx, 0.12, -0.5, 12));
+      sc.add(ball(0.45, 0x4ea148, hx, 0.45, -0.5)); // Green trees inside Mars habitats!
     });
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      K.dolly(cam, k, [-3.4, 2.8, 9.6], [0, 3.8, 12.2], [0, 2.8, -1.5]);
+      K.dolly(cam, k, [-3.4, 2.8, 9.8], [0, 3.8, 12.4], [0, 2.8, -1.5]);
     } };
   });
 })(window.KAZ);

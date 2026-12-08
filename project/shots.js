@@ -306,6 +306,7 @@
     }
     const shirts = suits ? [0x1f2533, 0x2b3242, 0x383e4d, 0x4a3b34, 0x20354a, 0x2b2b30]
       : [0xc25b4a, 0x4a6fc2, 0xd9a441, 0x7a5fb0, 0x4f9a6a, 0xd97a9a];
+    const walkSpan = Math.min(34, Math.max(3, halfSpan - 1));
     for (let i = 0; i < numWalkers; i++) {
       const pn = K.person({
         shirt: shirts[i % shirts.length],
@@ -320,7 +321,7 @@
       const side = i % 2 === 0 ? 1 : -1;
       const dir = (Math.floor(i / 2) % 2 === 0) ? 1 : -1;
       const swOff = side * (width / 2 + 0.9 + (r() - 0.5) * 0.5);
-      const phase = -32 + (i / Math.max(1, numWalkers)) * 64 + (r() - 0.5) * 2.2;
+      const phase = -walkSpan + (i / Math.max(1, numWalkers)) * (walkSpan * 2);
       if (along === 'z') pn.rotation.y = dir > 0 ? 0 : Math.PI;
       else pn.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       pn.baseY = roadY + 0.06;
@@ -335,7 +336,7 @@
           else c.mesh.position.set(roadX + p, roadY, roadZ + c.laneOff);
         });
         walkers.forEach(w => {
-          const p = loopPos(t, w.phase, w.dir * w.spd, 36);
+          const p = loopPos(t, w.phase, w.dir * w.spd, walkSpan);
           if (along === 'z') w.pn.position.set(roadX + w.swOff, roadY + 0.06, roadZ + p);
           else w.pn.position.set(roadX + p, roadY + 0.06, roadZ + w.swOff);
           K.walk(w.pn, t * w.spd * 3.6 + w.phOff, 0.52);
@@ -880,8 +881,8 @@
       sc.add(box(0.22, 0.08, 0.22, 0xffe49c, lx, 0.58, -2.4, { emissive: 0xffc660, emissiveIntensity: 1.5 }));
     }
     H.put(sc, H.skyscraper({ w: 6.4, h: 4.5, d: 3.6, wall: '#d8d4c8', trim: 0x3b4859, seed: 21, awning: 0x264b73, signText: 'LONDON TERMINAL', setback: false }), -7.2, 0.55, -5.4);
-    const road = box(14.2, 0.05, 1.8, 0x2e323b, -5.2, 0.57, -3.5); sc.add(road);
-    const tr = H.streetLife(sc, { along: 'x', roadX: -5.2, roadZ: -3.5, roadY: 0.57, width: 1.8, numCars: 4, numWalkers: 6, yellowCabs: true, seed: 25, carSpeed: 4.0, halfSpan: 5.6, lamps: false, carScale: 0.55 });
+    const road = box(14.2, 0.05, 1.8, 0x2e323b, -5.2, 0.57, -3.8); sc.add(road);
+    const tr = H.streetLife(sc, { along: 'x', roadX: -6.5, roadZ: -3.8, roadY: 0.57, width: 1.6, numCars: 2, numWalkers: 0, yellowCabs: true, seed: 25, carSpeed: 3.4, halfSpan: 3.6, lamps: false, crosswalk: false, carScale: 0.45 });
     const jet = H.boeing747(1.05); jet.position.set(-4.8, 1.35, 0.6); sc.add(jet);
     const slide = box(0.45, 0.08, 1.6, 0xff9438, 0.8, 0.65, 1.35); slide.rotation.x = 0.55; slide.visible = false; sc.add(slide);
     const foam = cyl(1.8, 2.4, 0.18, 0xe8f4fc, 4.2, 0.15, 0.6, 16); sc.add(foam);
@@ -1038,8 +1039,8 @@
     const sc = K.outdoor({ skyTop: '#243a61', skyBottom: '#e5d4b3', grass: 0x5c8f4a });
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
     sc.add(box(26, 0.35, 8.0, 0xd8cbb2, 0, 0.18, -0.5));
-    sc.add(K.road({ width: 4.5, length: 40, z: 5.6, along: 'x' }));
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 5.6, width: 4.5, numCars: 4, numWalkers: 6, yellowCabs: true, seed: 82, carScale: 0.72 });
+    sc.add(K.road({ width: 4.5, length: 34, z: 5.8, along: 'x' }));
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 5.8, width: 4.5, numCars: 2, numWalkers: 3, yellowCabs: true, seed: 82, halfSpan: 9.5, carScale: 0.65 });
     for (let x = -10; x <= 10; x += 5) { sc.add(cyl(0.24, 0.28, 4.4, 0xede5d4, x, 2.35, -3.8, 10)); sc.add(K.tree(x + 2, -6.8, 1.3, 80 + Math.abs(x))); }
     const items = [[-4.8, 0xd9483b, 'MOSCOW PRIDE'], [-1.6, 0x3b8ce0, 'PACIFIC REEF'], [1.6, 0xe8c56a, '2% RAW METAL'], [4.8, 0x5ee09a, 'FACTORY TRAP']];
     items.forEach(([x, col, tx], i) => {
@@ -1062,7 +1063,6 @@
     const sc = K.indoor({ wall: 0xdfd0b4, floor: 0x7d4e2a, window: true });
     H.dressRoom(sc, { seed: 91, artText: 'MARS TIMELINE SEARCH', rugColor: 0x2b3e59 });
     sc.add(H.palmTree(4.5, -6.2, 1.35, 93));
-    const wt = H.windowTraffic(sc, { z: -6.0, y: 1.65, cars: 4, walkers: 0, seed: 91 });
     const dsk = H.officeDesk({ w: 2.8, d: 1.4, seed: 92, vintage: false, soda: true }); dsk.position.set(0.5, 0, -0.5); sc.add(dsk);
     sc.add(box(0.85, 0.72, 0.6, 0xd8d2c2, 0.5, 1.2, -0.5));
     const scr = K.sign('MARS PLAN: NONE', 0.74, 0.54, { bg: '#0c1f38', color: '#ff8570', font: '800 58px Inter, monospace' });
@@ -1070,7 +1070,6 @@
     const el = K.person({ shirt: 0x222630, pants: 0x262930, hair: 0x3d291a }); K.sit(el); el.position.set(-1.15, -0.34, 0.45); el.rotation.y = Math.PI - 0.55; sc.add(el);
     const cam = K.camera(36);
     return { scene: sc, camera: cam, update(t, k) {
-      wt.update(t);
       el.parts.head.rotation.y = Math.sin(t * 1.4) * 0.16;
       el.parts.armR.rotation.x = -0.8 + Math.sin(t * 8) * 0.12;
       K.dolly(cam, k, [-2.2, 2.2, 3.8], [2.0, 2.0, 3.5], [0, 1.15, -0.4]);
@@ -1178,23 +1177,31 @@
     } };
   });
 
-  // S14 (b 75..83): 10 Launches/Yr Factory Conveyor — Moving Trucks, Walking Workers, Clouds & Continuous Drops
+  // S14 (b 75..83): 10 Launches/Yr Factory Conveyor — Automated Gantry Dock Dropping Expendable Boosters Into Ocean
   K.reg('S14', { leftLabel: 'BROKEN INDUSTRY', rightLabel: 'PACE', value: '10 FLIGHTS / YR', status: 'DROP IN OCEAN', statusColor: '#ff7a66', sub: 'ZERO LEARNING • ZERO REUSE' }, K => {
     const sc = K.outdoor({ skyTop: '#3e5c82', skyBottom: '#d8cfb8', grass: 0x1c5c8f });
     const waves = H.oceanWaves(sc, 2.5, 0x1e5c8c, 12);
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
     sc.add(box(12.5, 0.75, 5.4, 0x454c59, -4.5, 0.38, -1.0));
     H.put(sc, H.skyscraper({ w: 4.8, h: 4.6, d: 4.2, wall: '#5e6b78', trim: 0x3b4452, seed: 141, signText: 'OLD AEROSPACE', setback: false }), -7.5, 0.75, -4.2);
-    const tr = H.streetLife(sc, { along: 'x', roadX: -4.5, roadZ: -2.4, roadY: 0.75, width: 2.0, numCars: 3, numWalkers: 4, seed: 145, carSpeed: 3.6, halfSpan: 5.0, lamps: false, crosswalk: false, carScale: 0.65 });
+    // Overhead yellow pier conveyor beam & sliding crane trolley (zero random cars/walkers over water!)
+    sc.add(box(0.28, 3.2, 0.28, 0xd49626, -3.2, 2.35, -1.5));
+    sc.add(box(0.28, 3.2, 0.28, 0xd49626, 1.4, 2.35, -1.5));
+    sc.add(box(5.4, 0.28, 0.45, 0xe09f24, -0.9, 3.9, -1.5));
+    const trolley = box(0.75, 0.25, 0.55, 0x262930, -2.5, 3.65, -1.5); sc.add(trolley);
     const cr = H.rocketModel({ r: 0.42, h1: 3.0, h2: 1.1, bodyCol: 0xe8c56a }); cr.rotation.z = Math.PI / 2; cr.position.set(-3.5, 1.35, -0.2); sc.add(cr);
+    const splash = cyl(1.3, 1.8, 0.16, 0xe8f4fc, 4.3, 0.14, -0.2, 14); splash.visible = false; sc.add(splash);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      sky.update(t); tr.update(t);
+      sky.update(t);
       waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       const drop = (t * 0.35) % 1;
+      trolley.position.x = lerp(-2.8, 0.8, clamp(drop * 1.4, 0, 1));
       cr.position.x = lerp(-4.5, 4.4, drop);
       cr.position.y = drop < 0.65 ? 1.35 : lerp(1.35, -1.2, (drop - 0.65) * 2.8);
       cr.rotation.z = drop < 0.65 ? Math.PI / 2 : Math.PI / 2 - (drop - 0.65) * 2.5;
+      splash.visible = drop > 0.72;
+      if (splash.visible) splash.scale.setScalar(0.5 + (drop - 0.72) * 3.8);
       K.dolly(cam, k, [-3.6, 3.0, 9.8], [3.2, 2.8, 9.2], [0, 1.5, -0.4]);
     } };
   });
@@ -1209,7 +1216,7 @@
     sc.add(box(1.8, 1.5, 1.4, 0x3b4454, 4.8, 0.75, -1.5));
     { const _noz = mesh(new THREE.ConeGeometry(0.42, 0.9, 12), mat(0xc97b38, { metalness: 0.55 }), 4.8, 1.9, -1.5); sc.add(_noz); }
     const tFlame = ball(0.28, 0xff9422, 4.8, 2.55, -1.5, 0, { emissive: 0xff5a10, emissiveIntensity: 2.0 }); sc.add(tFlame);
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.8, width: 6.0, numCars: 5, numWalkers: 6, yellowCabs: true, seed: 155, carScale: 0.78 });
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 5.0, width: 6.0, numCars: 2, numWalkers: 3, yellowCabs: true, seed: 155, halfSpan: 11, carScale: 0.68 });
     const tom = K.person({ shirt: 0x3b6e9c, hair: 0x523620 }); tom.position.set(2.8, 0, -0.8); tom.rotation.y = -0.6; sc.add(tom);
     const gwyn = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); gwyn.position.set(-3.8, 0, -0.8); gwyn.rotation.y = 0.6; sc.add(gwyn);
     const cam = K.camera(39);
@@ -1401,11 +1408,9 @@
     H.dressRoom(sc, { seed: 231, artText: 'NASA CRS: $1,600,000,000', rugColor: 0x264866 });
     const dsk = H.officeDesk({ w: 2.8, d: 1.35, seed: 232, soda: true }); dsk.position.set(-0.2, 0, -0.5); sc.add(dsk);
     sc.add(K.tree(4.2, -2.5, 0.9, 233, [0x266e38, 0x1e5c2c, 0x3b8f4d]));
-    const wt = H.windowTraffic(sc, { z: -6.0, y: 1.65, cars: 4, walkers: 0, seed: 235 });
     const el = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(el); el.position.set(-0.2, -0.34, -1.55); sc.add(el);
     const cam = K.camera(36);
     return { scene: sc, camera: cam, update(t, k) {
-      wt.update(t);
       el.parts.armR.rotation.x = -0.8 + Math.sin(t * 3) * 0.25;
       K.dolly(cam, k, [-2.2, 2.3, 4.4], [2.2, 2.1, 4.2], [0, 1.4, -0.5]);
     } };
@@ -1438,23 +1443,22 @@
     const bt = H.meta('S25').beats;
     const sc = K.outdoor({ skyTop: '#5690cc', skyBottom: '#f2e8ce', grass: 0x629947 });
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
-    sc.add(K.road({ width: 6.4, length: 100, z: 4.5, along: 'x' }));
+    sc.add(K.road({ width: 3.4, length: 40, z: -0.4, along: 'x' }));
     const shop = H.skyscraper({ w: 7.4, h: 4.5, d: 4.0, wall: '#e8dec8', trim: 0x4a5568, seed: 251, awning: 0x2f6fb8, signText: 'NEIGHBORHOOD GROCERY', setback: false });
     shop.position.set(-2.5, 0, -4.4); sc.add(shop);
-    sc.add(box(0.55, 1.35, 0.45, 0xc93b32, -3.7, 0.68, -0.4));
-    H.put(sc, K.sign('$4 GAS', 1.4, 0.42, { bg: '#163829', color: '#8affb8' }), -3.7, 1.85, -0.3);
-    const civic = K.car(0xc93b32); civic.position.set(-1.5, 0, -0.4); sc.add(civic);
+    sc.add(box(0.55, 1.35, 0.45, 0xc93b32, -3.7, 0.68, -1.8));
+    H.put(sc, K.sign('$4 GAS', 1.4, 0.42, { bg: '#163829', color: '#8affb8' }), -3.7, 1.85, -1.7);
+    const civic = K.car(0xc93b32); civic.scale.setScalar(0.88); civic.rotation.y = Math.PI / 2; civic.position.set(-1.5, 0, -0.4); sc.add(civic);
     sc.add(box(3.2, 1.3, 2.2, 0x3b4852, 3.2, 0.65, -0.4));
     H.put(sc, K.sign('TRASHED: $35K', 2.4, 0.46, { bg: '#381616', color: '#ff9885' }), 3.2, 2.0, -0.3);
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.8, width: 6.0, numCars: 5, numWalkers: 6, yellowCabs: true, seed: 252, carScale: 0.78 });
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      sky.update(t); tr.update(t);
+      sky.update(t);
       const dump = bt[6] ? ((t * 0.25) % 1) : ((t * 0.25) % 1);
-      civic.position.x = lerp(-2.2, 3.0, dump);
+      civic.position.x = lerp(-2.6, 3.0, dump);
       civic.rotation.z = dump > 0.6 ? -(dump - 0.6) * 1.4 : 0;
       civic.position.y = dump > 0.72 ? lerp(0, -0.35, (dump - 0.72) * 3.5) : 0;
-      K.dolly(cam, k, [-3.4, 3.0, 11.6], [3.2, 3.0, 11.2], [0, 1.6, -1.0]);
+      K.dolly(cam, k, [-3.4, 3.0, 11.4], [3.2, 3.0, 11.0], [0, 1.6, -1.0]);
     } };
   });
 
@@ -1749,7 +1753,7 @@
     const sc = K.outdoor({ mood: 'night', skyTop: '#081026', skyBottom: '#1f3059', fog: 0x111a36, grass: 0x2b323e });
     sc.add(new THREE.AmbientLight(0x88a8e6, 0.78));
     const spotFill = new THREE.PointLight(0xfff0c0, 1.4, 30); spotFill.position.set(0, 7.5, 2.5); sc.add(spotFill);
-    const pad = H.padLife(sc, { cryoX: -5.6, cryoY: 2.6, cryoZ: -3.5, roadZ: -5.4, numTrucks: 3, numCrew: 0 });
+    const pad = H.padLife(sc, { cryoX: -5.6, cryoY: 2.6, cryoZ: -3.5, roadZ: -5.4, numTrucks: 0, numCrew: 0 });
     sc.add(cyl(4.1, 4.3, 0.22, 0x3b424d, 0, 0.11, -0.5, 24));
     { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.24, -0.5); _o.rotation.y = Math.PI / 4; sc.add(_o); }
     { const _o = box(2.8, 0.04, 0.35, 0xf2ede0, 0, 0.24, -0.5); _o.rotation.y = -Math.PI / 4; sc.add(_o); }
@@ -2053,8 +2057,6 @@
     sc.add(new THREE.AmbientLight(0xfff4e0, 0.5));
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 7.4 });
     const pad = H.padLife(sc, { cryoX: -5.8, cryoY: 2.9, cryoZ: -3.5, roadZ: 3.9, numTrucks: 0, numCrew: 0 });
-    sc.add(K.road({ width: 3.4, length: 90, z: 4.5, along: 'x' }));
-    const hwy = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 3.4, numCars: 3, numWalkers: 0, carSpeed: 4.8, seed: 465, lamps: false, crosswalk: false, carScale: 0.68 });
     sc.add(H.palmTree(-9.0, -4.0, 1.25, 461)); sc.add(H.palmTree(9.0, -4.0, 1.25, 462));
     [-5.8, -4.6].forEach(tx => sc.add(cyl(0.45, 0.45, 2.8, 0xf2f0e8, tx, 1.4, -3.5, 12)));
     sc.add(box(11.4, 0.4, 5.5, 0x62666e, 0, 0.2, -1.5));
@@ -2070,7 +2072,7 @@
     const weldSpark = ball(0.22, 0xfff0a0, 3.6, 2.6, -1.3, 0, { emissive: 0xffe066, emissiveIntensity: 2.2 }); sc.add(weldSpark);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      sky.update(t); pad.update(t); hwy.update(t);
+      sky.update(t); pad.update(t);
       weldSpark.scale.setScalar(0.3 + Math.abs(Math.sin(t * 22)) * 1.1);
       K.dolly(cam, k, [-3.8, 3.8, 13.8], [3.6, 4.1, 13.4], [-0.2, 3.6, -1.5]);
     } };
@@ -2232,17 +2234,14 @@
     // Descending lunar cargo hopper in upper-left sky!
     const hopper = H.rocketModel({ r: 0.28, h1: 1.4, h2: 0.6, steel: true, legs: true, plume: true });
     sc.add(hopper);
-    // Two realistic 6-wheel lunar space rovers driving cleanly between habitat dome & solar wing
+    // Single authentic 6-wheel lunar space rover + 2 astronauts walking cleanly near habitats
     const rovers = [
-      { m: H.spaceRover(0xf2efe6), off: -3.2, sp: 0.75, z: 1.4 },
-      { m: H.spaceRover(0xdce4f0), off: 3.4, sp: -0.68, z: 2.65 }
+      { m: H.spaceRover(0xf2efe6), off: -3.0, sp: 0.72, z: 1.6 }
     ];
-    rovers.forEach(r => { r.m.scale.setScalar(0.68); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
-    // Three spacesuited astronauts walking across base paths
+    rovers.forEach(r => { r.m.scale.setScalar(0.68); r.m.rotation.y = Math.PI / 2; sc.add(r.m); });
     const astros = [
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x3b4454 }), off: -2.4, sp: 0.65, z: 0.4 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0xe8c56a }), off: 2.2, sp: -0.6, z: 0.55 },
-      { m: K.person({ shirt: 0x5fa4e6, pants: 0xf4f2eb, hair: 0x22262e }), off: 0.0, sp: 0.58, z: 2.0 }
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x3b4454 }), off: -2.2, sp: 0.62, z: 0.5 },
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0xe8c56a }), off: 2.2, sp: -0.58, z: 0.6 }
     ];
     astros.forEach(a => sc.add(a.m));
     const cam = K.camera(39);
@@ -2281,14 +2280,12 @@
       sc.add(ball(0.45, 0x4ea148, hx, 0.45, -0.5));
     });
     const marsRovers = [
-      { m: H.spaceRover(0xf2efe6), off: -2.0, sp: 0.8, z: 2.55 },
-      { m: H.spaceRover(0xdce4f0), off: 3.5, sp: -0.72, z: 3.45 }
+      { m: H.spaceRover(0xf2efe6), off: -2.0, sp: 0.78, z: 2.55 }
     ];
-    marsRovers.forEach(r => { r.m.scale.setScalar(0.7); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
+    marsRovers.forEach(r => { r.m.scale.setScalar(0.7); r.m.rotation.y = Math.PI / 2; sc.add(r.m); });
     const crew = [
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x264873 }), off: -2.4, sp: 0.68, z: 1.4 },
-      { m: K.person({ shirt: 0xe8c56a, pants: 0xf4f2eb, hair: 0x2d1f16 }), off: 1.8, sp: -0.65, z: 1.65 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x5ea8ff }), off: -4.2, sp: 0.62, z: 2.05 }
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x264873 }), off: -2.4, sp: 0.65, z: 1.4 },
+      { m: K.person({ shirt: 0xe8c56a, pants: 0xf4f2eb, hair: 0x2d1f16 }), off: 1.8, sp: -0.62, z: 1.6 }
     ];
     crew.forEach(c => sc.add(c.m));
     const cam = K.camera(39);

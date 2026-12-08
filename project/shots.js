@@ -91,7 +91,7 @@
       g.add(cyl(0.06, 0.1, 2.2, 0x707882, 0, h + sh + 1.1, 0, 6));
     } else {
       g.add(box(w * 0.34, 0.75, d * 0.34, 0x4b5159, -w * 0.18, h + 0.38, -d * 0.1));
-      g.add(cyl(0.45, 0.45, 0.9, 0x8b5a3c, w * 0.22, h + 0.95, 0, 8));
+      g.add(box(w * 0.24, 0.5, d * 0.24, 0x5c6470, w * 0.22, h + 0.25, 0));
     }
     if (signText) {
       const sg = K.sign(signText, Math.min(w * 0.85, 3.6), 0.65, { bg: '#182132', color: '#f3d27a', font: '800 54px Inter, Arial, sans-serif' });
@@ -263,7 +263,7 @@
 
   // Animated city/town street props: lamps, crosswalks, varied driving vehicles (cars/SUVs/pickups), walking NPCs
   function streetLife(scene, { length = 120, roadZ = 0, roadX = 0, roadY = 0, along = 'z', width = 7, numCars = 6, numWalkers = 10,
-    carSpeed = 7.5, walkSpeed = 1.9, seed = 42, suits = false, yellowCabs = false, lampGlow = true, halfSpan = 48, lamps = true, crosswalk = true } = {}) {
+    carSpeed = 7.5, walkSpeed = 1.9, seed = 42, suits = false, yellowCabs = false, lampGlow = true, halfSpan = 48, lamps = true, crosswalk = true, carScale = 0.92 } = {}) {
     const r = rng(seed), cars = [], walkers = [];
     if (crosswalk) {
       for (let i = -3; i <= 3; i++) {
@@ -294,7 +294,7 @@
       : [0x2f6fb8, 0x9c3b32, 0x456b48, 0xc29238, 0x4a5568, 0xd4ccb8, 0xf2efe6, 0x263245];
     for (let i = 0; i < numCars; i++) {
       const col = carPalette[i % carPalette.length];
-      const c = K.car(col); c.scale.setScalar(i % 3 === 1 ? 1.06 : 0.92);
+      const c = K.car(col); c.scale.setScalar((i % 3 === 1 ? 1.06 : 0.92) * (carScale / 0.92));
       if (i % 4 === 2) c.add(box(1.45, 0.55, 1.5, 0xf2efe6, 0, 1.15, -0.75)); // Van/pickup cab variety
       const dir = i % 2 === 0 ? 1 : -1;
       const laneOff = dir * (width * 0.24);
@@ -319,8 +319,8 @@
       }
       const side = i % 2 === 0 ? 1 : -1;
       const dir = (Math.floor(i / 2) % 2 === 0) ? 1 : -1;
-      const swOff = side * (width / 2 + 0.9 + (r() - 0.5) * 0.6);
-      const phase = -36 + r() * 72;
+      const swOff = side * (width / 2 + 0.9 + (r() - 0.5) * 0.5);
+      const phase = -32 + (i / Math.max(1, numWalkers)) * 64 + (r() - 0.5) * 2.2;
       if (along === 'z') pn.rotation.y = dir > 0 ? 0 : Math.PI;
       else pn.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       pn.baseY = roadY + 0.06;
@@ -634,8 +634,8 @@
     return g;
   }
 
-  // Enclosed High-Bay Hangar Interior + 3-point warm/cool industrial lighting + animated crane + walking crew & rolling tool cart
-  function hangarShell(sc, { wall = 0x455063, floor = 0x5c6472, crane = true, npcs = 6, carts = true } = {}) {
+  // Enclosed High-Bay Hangar Interior + 3-point warm/cool industrial lighting + animated crane + optional background technicians (zero indoor cars!)
+  function hangarShell(sc, { wall = 0x455063, floor = 0x5c6472, crane = true, npcs = 0, carts = false } = {}) {
     sc.add(new THREE.AmbientLight(0xd8e6fa, 0.55));
     const p1 = new THREE.PointLight(0xffe4b8, 18, 28); p1.position.set(-4, 6.2, 2); sc.add(p1);
     const p2 = new THREE.PointLight(0xc2dcff, 14, 28); p2.position.set(4, 6.2, 2); sc.add(p2);
@@ -660,17 +660,9 @@
       const tk = K.person({ shirt: [0x2f75b8, 0xd49635, 0xf2efe6, 0x3b7d5c][i % 4], pants: 0x222630, hair: [0x2a1d14, 0x4a3324, 0x9c9890][i % 3] });
       tk.scale.setScalar(0.68);
       const dir = i % 2 ? 1 : -1;
-      const zLane = -5.6 + (i % 3) * 1.1;
+      const zLane = -5.6 + (i % 3) * 1.0;
       tk.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       sc.add(tk); walkers.push({ pn: tk, dir, zLane, ph: -9 + (i / Math.max(1, npcs)) * 18, spd: 1.35 + (i % 3) * 0.25 });
-    }
-    const cartsList = [];
-    if (carts) {
-      [0xe6b422, 0x2f75b8].forEach((col, i) => {
-        const ct = K.car(col); ct.scale.setScalar(0.5);
-        const dir = i ? -1 : 1; ct.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        sc.add(ct); cartsList.push({ m: ct, dir, ph: -6 + i * 11, z: -4.7 + i * 1.15, sp: dir * (2.1 + i * 0.4) });
-      });
     }
     return {
       update(t) {
@@ -679,7 +671,6 @@
           w.pn.position.set(loopPos(t, w.ph, w.dir * w.spd, 9.5), 0.12, w.zLane);
           K.walk(w.pn, t * w.spd * 3.8 + idx, 0.5);
         });
-        cartsList.forEach(c => c.m.position.set(loopPos(t, c.ph, c.sp, 9.5), 0.12, c.z));
       }
     };
   }
@@ -748,29 +739,46 @@
     };
   }
 
-  // Multi-car and pedestrian street stream outside glass office windows
-  function windowTraffic(sc, { z = -5.8, y = 1.65, cars = 5, walkers = 4, seed = 91 } = {}) {
+  // Multi-car traffic far outside office windows (small clean street traffic, zero foreground crowd)
+  function windowTraffic(sc, { z = -6.0, y = 1.65, cars = 4, walkers = 0, seed = 91 } = {}) {
     const cols = [0x2f6fb8, 0xc93b32, 0xe6b422, 0x456b48, 0xf2efe6, 0x3b4859];
     const carList = [], wkList = [];
     for (let i = 0; i < cars; i++) {
-      const c = K.car(cols[(i + seed) % cols.length]); c.scale.setScalar(0.58);
+      const c = K.car(cols[(i + seed) % cols.length]); c.scale.setScalar(0.45);
       const dir = i % 2 ? 1 : -1; c.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      sc.add(c); carList.push({ m: c, dir, ph: -7 + (i / Math.max(1, cars)) * 14, z: z + dir * 0.55, sp: dir * (2.6 + (i % 3) * 0.5) });
+      sc.add(c); carList.push({ m: c, dir, ph: -7 + (i / Math.max(1, cars)) * 14, z: z + dir * 0.45, sp: dir * (2.2 + (i % 3) * 0.4) });
     }
     for (let i = 0; i < walkers; i++) {
-      const p = K.person({ shirt: cols[(i + 2) % cols.length], hair: 0x2d1f16 }); p.scale.setScalar(0.55);
+      const p = K.person({ shirt: cols[(i + 2) % cols.length], hair: 0x2d1f16 }); p.scale.setScalar(0.45);
       p.baseY = y; const dir = i % 2 ? -1 : 1; p.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      sc.add(p); wkList.push({ pn: p, dir, ph: -6 + i * 3.4, z: z + 1.25 });
+      sc.add(p); wkList.push({ pn: p, dir, ph: -6 + i * 3.4, z: z + 1.05 });
     }
     return {
       update(t) {
         carList.forEach(c => c.m.position.set(loopPos(t, c.ph, c.sp, 7.5), y, c.z));
         wkList.forEach((w, i) => {
-          w.pn.position.set(loopPos(t, w.ph, w.dir * 1.15, 6.5), y, w.z);
-          K.walk(w.pn, t * 4.5 + i, 0.45);
+          w.pn.position.set(loopPos(t, w.ph, w.dir * 1.0, 6.5), y, w.z);
+          K.walk(w.pn, t * 4.2 + i, 0.4);
         });
       }
     };
+  }
+
+  // Authentic 6-wheel planetary rover (lunar/Mars base) — gold thermal foil, pressurized cabin, solar wing & camera mast
+  function spaceRover(cabCol = 0xf2efe6) {
+    const g = new THREE.Group();
+    g.add(box(1.1, 0.24, 1.85, 0xe8c56a, 0, 0.34, 0, { metalness: 0.45, roughness: 0.35 }));
+    g.add(box(0.95, 0.56, 1.05, cabCol, 0, 0.72, 0.28));
+    g.add(box(0.84, 0.32, 0.12, 0x1b2b42, 0, 0.76, 0.8)); // Tinted visor windshield
+    g.add(box(0.95, 0.06, 0.75, 0x265c9c, 0, 0.58, -0.58, { emissive: 0x163866, emissiveIntensity: 0.35 })); // Solar array
+    g.add(cyl(0.05, 0.05, 0.65, 0xd8dce4, -0.32, 0.92, -0.45, 8));
+    g.add(box(0.24, 0.16, 0.22, 0xf2f4f8, -0.32, 1.25, -0.45)); // Mast stereo cam
+    [-0.62, 0.62].forEach(wx => {
+      [-0.72, 0, 0.72].forEach(wz => {
+        const w = cyl(0.24, 0.24, 0.16, 0x22262e, wx, 0.24, wz, 10); w.rotation.z = Math.PI / 2; g.add(w);
+      });
+    });
+    return g;
   }
 
   function satelliteModel(s = 1) {
@@ -825,7 +833,7 @@
   K.U = Object.assign(K.U || {}, {
     seg, sseg, loopPos, facadeTex, skyscraper, officeDesk, bookcase, pottedPlant,
     wallFrame, dressRoom, detailedHouse, streetLife, accessory, curveLine, chartBoard, freightTrain,
-    rocketModel, shuttleOrbiter, boeing747, gantryTower, hangarShell, skyLife, padLife, windowTraffic, satelliteModel, oceanWaves, droneShip, palmTree, put
+    rocketModel, shuttleOrbiter, boeing747, gantryTower, hangarShell, skyLife, padLife, windowTraffic, spaceRover, satelliteModel, oceanWaves, droneShip, palmTree, put
   });
 })(window.KAZ);
 
@@ -865,22 +873,21 @@
   K.reg('S02', { leftLabel: 'AIRLINE ANALOGY', rightLabel: 'ABSURDITY', value: '$400M 747', status: 'SUNK AFTER 1 FLIGHT', statusColor: '#ff7a66', sub: 'NEW YORK -> LONDON -> OCEAN DUMP' }, K => {
     const sc = K.outdoor({ skyTop: '#4c86c4', skyBottom: '#e5dfd0', grass: 0x225a88 });
     const waves = H.oceanWaves(sc, 3, 0x1e5c8c, 12);
-    const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
+    const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 7.5 });
     sc.add(box(14.5, 0.55, 9.0, 0x454952, -5.2, 0.28, -0.5));
     for (let lx = -11; lx <= 1.2; lx += 1.6) {
       sc.add(box(0.22, 0.08, 0.22, 0xffe49c, lx, 0.58, 2.8, { emissive: 0xffc660, emissiveIntensity: 1.5 }));
       sc.add(box(0.22, 0.08, 0.22, 0xffe49c, lx, 0.58, -2.4, { emissive: 0xffc660, emissiveIntensity: 1.5 }));
     }
     H.put(sc, H.skyscraper({ w: 6.4, h: 4.5, d: 3.6, wall: '#d8d4c8', trim: 0x3b4859, seed: 21, awning: 0x264b73, signText: 'LONDON TERMINAL', setback: false }), -7.2, 0.55, -5.4);
-    const road = box(14.2, 0.05, 2.2, 0x2e323b, -5.2, 0.57, -2.9); sc.add(road);
-    const tr = H.streetLife(sc, { along: 'x', roadX: -5.2, roadZ: -2.9, roadY: 0.57, width: 2.2, numCars: 6, numWalkers: 12, yellowCabs: true, seed: 25, carSpeed: 4.5, halfSpan: 6.4, lamps: false });
-    const tr2 = H.streetLife(sc, { along: 'x', roadX: -5.2, roadZ: 2.9, roadY: 0.57, width: 1.8, numCars: 4, numWalkers: 4, yellowCabs: false, seed: 29, carSpeed: 3.8, halfSpan: 6.0, lamps: false, crosswalk: false });
+    const road = box(14.2, 0.05, 1.8, 0x2e323b, -5.2, 0.57, -3.5); sc.add(road);
+    const tr = H.streetLife(sc, { along: 'x', roadX: -5.2, roadZ: -3.5, roadY: 0.57, width: 1.8, numCars: 4, numWalkers: 6, yellowCabs: true, seed: 25, carSpeed: 4.0, halfSpan: 5.6, lamps: false, carScale: 0.55 });
     const jet = H.boeing747(1.05); jet.position.set(-4.8, 1.35, 0.6); sc.add(jet);
     const slide = box(0.45, 0.08, 1.6, 0xff9438, 0.8, 0.65, 1.35); slide.rotation.x = 0.55; slide.visible = false; sc.add(slide);
     const foam = cyl(1.8, 2.4, 0.18, 0xe8f4fc, 4.2, 0.15, 0.6, 16); sc.add(foam);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      sky.update(t); tr.update(t); tr2.update(t);
+      sky.update(t); tr.update(t);
       waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       const dive = H.sseg(k, 0.42, 0.88);
       jet.position.x = lerp(-5.5, 4.4, smooth(k));
@@ -931,10 +938,12 @@
     const bt = H.meta('S04').beats;
     const sc = K.indoor({ wall: 0x3b4454, floor: 0x525864, window: false });
     sc.background = new THREE.Color(0x202736);
-    const hg = H.hangarShell(sc, { wall: 0x455063, floor: 0x5c6472, crane: true, npcs: 8, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x455063, floor: 0x5c6472, crane: true, npcs: 0, carts: false });
     const sh = H.shuttleOrbiter(0.84); sh.position.set(-3.1, 0.85, -0.5); sh.rotation.y = 0.36; sc.add(sh);
     sc.add(box(3.8, 0.14, 0.8, 0xd49626, -3.1, 1.35, 1.2));
     [-4.5, -1.7].forEach(sx => sc.add(box(0.18, 1.4, 0.6, 0x3b424d, sx, 0.7, 1.2)));
+    const t1 = K.person({ shirt: 0x2f75b8, hair: 0x2d1f16 }); t1.position.set(-4.3, 0, 1.8); t1.rotation.y = Math.PI; sc.add(t1);
+    const t2 = K.person({ shirt: 0xd49635, hair: 0x4a3324 }); t2.position.set(-2.1, 0, 1.8); t2.rotation.y = Math.PI; sc.add(t2);
     const cb = H.chartBoard({ w: 5.4, h: 3.4, title: 'COST PER KG (2000)', yLabels: ['$0', '$18K', '$36K', '$54K'], xLabels: ['EXPENDABLE', 'SHUTTLE'], bg: '#162030' });
     cb.position.set(2.8, 2.7, -2.0); sc.add(cb);
     sc.add(box(4.2, 0.72, 1.7, 0x262d3d, 2.8, 0.36, 0.2));
@@ -944,8 +953,8 @@
     H.put(sc, K.sign('$54,500 / KG', 1.95, 0.42, { bg: '#2e1414', color: '#ff9885' }), 3.7, 3.25, 0.25);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
-      hg.update(t);
-      const rise = bt[3] ? H.sseg(t, bt[2].t0, bt[3].t1) : k;
+      hg.update(t); K.idle(t1, t); K.idle(t2, t + 1);
+      const rise = bt[2] ? H.sseg(t, bt[0].t0, bt[2].t1) : smooth(clamp(k * 1.4, 0, 1));
       bar2.scale.y = 0.2 + rise * 0.85; bar2.position.y = 0.72 + (2.2 * bar2.scale.y) / 2;
       K.dolly(cam, k, [-3.2, 3.0, 9.8], [2.8, 3.0, 9.4], [0.1, 2.1, -1.0]);
     } };
@@ -953,8 +962,8 @@
 
   // S05 (b 19..23): El Segundo High-Bay Lab — Crane, Walking Crew, Desk Clutter & Tail-First Rocket Simulation
   K.reg('S05', { leftLabel: 'EL SEGUNDO', rightLabel: 'WILD IDEA', value: 'RETURN & LAND', status: 'REUSABLE BOOSTER', statusColor: '#6de39b', sub: 'GRID FINS • CARBON LEGS • RE-IGNITION' }, K => {
-    const sc = K.indoor({ wall: 0xdfd4bf, floor: 0x625e58, window: true });
-    const hg = H.hangarShell(sc, { wall: 0x5c6472, floor: 0x66625c, crane: true, npcs: 6, carts: true });
+    const sc = K.indoor({ wall: 0xdfd4bf, floor: 0x625e58, window: false });
+    sc.add(new THREE.AmbientLight(0xfff4e0, 0.55));
     H.dressRoom(sc, { seed: 51, artText: 'RECOVERY SIMULATION', rugColor: 0x26384d });
     H.put(sc, H.officeDesk({ w: 2.5, d: 1.25, seed: 52, vintage: false, soda: true }), -2.6, 0, -0.6);
     sc.add(cyl(1.8, 2.0, 0.22, 0x3b4454, 2.0, 0.11, -0.2, 16));
@@ -963,7 +972,6 @@
     const e1 = K.person({ shirt: 0x3b6e9c, hair: 0x2d1f16 }); e1.position.set(-1.1, 0, 0.7); e1.rotation.y = 1.2; sc.add(e1);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      hg.update(t);
       e1.parts.head.rotation.y = 0.3 + Math.sin(t * 2.2) * 0.25;
       e1.parts.armR.rotation.x = -0.8 + Math.sin(t * 3.0) * 0.25;
       const desc = H.sseg(k, 0.15, 0.85);
@@ -978,7 +986,7 @@
   K.reg('S06', { leftLabel: 'ESTABLISHMENT', rightLabel: 'VERDICT', value: 'MOCKED IDEA', status: 'CONGRESS TESTIMONY', statusColor: '#ff7a66', sub: 'PAYLOAD LOSS • SHOCKWAVES • BANKRUPTCY' }, K => {
     const sc = K.indoor({ wall: 0xd9cbb0, floor: 0x694224, window: false });
     sc.add(new THREE.AmbientLight(0xfff0d8, 0.55));
-    for (let x = -4.5; x <= 4.5; x += 3) sc.add(cyl(0.3, 0.34, 4.8, 0xede5d4, x, 2.4, -3.7, 10));
+    for (let x = -5.6; x <= 5.6; x += 3.7) sc.add(cyl(0.28, 0.32, 4.8, 0xede5d4, x, 2.4, -3.9, 10));
     sc.add(box(7.6, 1.35, 1.2, 0x5c3418, 0, 0.68, -2.5));
     const sens = [];
     for (let i = -2; i <= 2; i++) {
@@ -987,16 +995,12 @@
       sc.add(box(0.55, 0.04, 0.4, 0xfaf3df, i * 1.4, 1.37, -2.2));
     }
     const cb = H.chartBoard({ w: 5.8, h: 2.3, title: 'CRITICS CLAIM: IMPOSSIBLE', yLabels: [], xLabels: ['MASS', 'MACH 5', 'COST'], bg: '#381616' });
-    cb.position.set(0, 2.75, -2.85); sc.add(cb);
+    cb.position.set(0, 3.45, -3.1); sc.add(cb);
     const witness = H.officeDesk({ w: 2.4, d: 1.0, seed: 61, soda: false }); witness.position.set(0, 0, 0.6); sc.add(witness);
-    const rep1 = K.person({ shirt: 0x3b5c82, hair: 0x362418 }); rep1.scale.setScalar(0.75); sc.add(rep1);
-    const rep2 = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); rep2.scale.setScalar(0.75); sc.add(rep2);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       sens.forEach((s, i) => { s.parts.head.rotation.y = Math.sin(t * 2 + i) * 0.25; s.parts.armR.rotation.x = -0.6 + Math.sin(t * 3 + i) * 0.25; });
-      rep1.position.set(H.loopPos(t, -3, 1.5, 5.5), 0, -1.1); rep1.rotation.y = Math.PI / 2; K.walk(rep1, t * 5.2, 0.45);
-      rep2.position.set(H.loopPos(t, 3, -1.4, 5.5), 0, 1.8); rep2.rotation.y = -Math.PI / 2; K.walk(rep2, t * 5.0 + 2, 0.45);
-      K.dolly(cam, k, [-2.4, 2.7, 6.6], [2.4, 2.5, 6.4], [0, 1.85, -1.6]);
+      K.dolly(cam, k, [-2.4, 2.7, 7.0], [2.4, 2.5, 6.8], [0, 1.95, -1.6]);
     } };
   });
 
@@ -1034,8 +1038,8 @@
     const sc = K.outdoor({ skyTop: '#243a61', skyBottom: '#e5d4b3', grass: 0x5c8f4a });
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
     sc.add(box(26, 0.35, 8.0, 0xd8cbb2, 0, 0.18, -0.5));
-    sc.add(K.road({ width: 4.5, length: 40, z: 4.8, along: 'x' }));
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.8, width: 4.5, numCars: 8, numWalkers: 14, yellowCabs: true, seed: 82 });
+    sc.add(K.road({ width: 4.5, length: 40, z: 5.6, along: 'x' }));
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 5.6, width: 4.5, numCars: 4, numWalkers: 6, yellowCabs: true, seed: 82, carScale: 0.72 });
     for (let x = -10; x <= 10; x += 5) { sc.add(cyl(0.24, 0.28, 4.4, 0xede5d4, x, 2.35, -3.8, 10)); sc.add(K.tree(x + 2, -6.8, 1.3, 80 + Math.abs(x))); }
     const items = [[-4.8, 0xd9483b, 'MOSCOW PRIDE'], [-1.6, 0x3b8ce0, 'PACIFIC REEF'], [1.6, 0xe8c56a, '2% RAW METAL'], [4.8, 0x5ee09a, 'FACTORY TRAP']];
     items.forEach(([x, col, tx], i) => {
@@ -1058,7 +1062,7 @@
     const sc = K.indoor({ wall: 0xdfd0b4, floor: 0x7d4e2a, window: true });
     H.dressRoom(sc, { seed: 91, artText: 'MARS TIMELINE SEARCH', rugColor: 0x2b3e59 });
     sc.add(H.palmTree(4.5, -6.2, 1.35, 93));
-    const wt = H.windowTraffic(sc, { z: -5.8, y: 1.65, cars: 5, walkers: 4, seed: 91 });
+    const wt = H.windowTraffic(sc, { z: -6.0, y: 1.65, cars: 4, walkers: 0, seed: 91 });
     const dsk = H.officeDesk({ w: 2.8, d: 1.4, seed: 92, vintage: false, soda: true }); dsk.position.set(0.5, 0, -0.5); sc.add(dsk);
     sc.add(box(0.85, 0.72, 0.6, 0xd8d2c2, 0.5, 1.2, -0.5));
     const scr = K.sign('MARS PLAN: NONE', 0.74, 0.54, { bg: '#0c1f38', color: '#ff8570', font: '800 58px Inter, monospace' });
@@ -1087,14 +1091,13 @@
     const stem = cyl(0.06, 0.08, 0.85, 0x3b8f3a, 0, 1.05, -0.5, 6); sc.add(stem);
     const l1 = ball(0.28, 0x5ee09a, -0.22, 1.45, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.8 }); sc.add(l1);
     const l2 = ball(0.28, 0x5ee09a, 0.22, 1.55, -0.5, 0, { emissive: 0x2ca864, emissiveIntensity: 0.8 }); sc.add(l2);
+    const l3 = ball(0.26, 0x4ad488, 0, 1.68, -0.35, 0, { emissive: 0x2ca864, emissiveIntensity: 0.8 }); sc.add(l3);
     sc.add(mesh(new THREE.SphereGeometry(1.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xa8e0ff, { transparent: true, opacity: 0.35 }), 0, 0.65, -0.5));
-    const rover = K.car(0xf2efe6); rover.scale.setScalar(0.5); rover.rotation.y = Math.PI / 2; sc.add(rover);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       const gr = smooth(clamp(k * 1.5, 0.2, 1));
-      stem.scale.y = gr; l1.scale.setScalar(gr); l2.scale.setScalar(gr);
-      rover.position.set(H.loopPos(t, -5, 1.5, 7), 0, 2.2);
-      K.dolly(cam, k, [-2.5, 2.2, 5.4], [2.2, 2.0, 5.0], [0, 1.15, -0.5]);
+      stem.scale.y = gr; l1.scale.setScalar(gr); l2.scale.setScalar(gr); l3.scale.setScalar(gr);
+      K.dolly(cam, k, [-2.5, 2.45, 5.9], [2.2, 2.3, 5.5], [0, 1.2, -0.5]);
     } };
   });
 
@@ -1102,47 +1105,38 @@
   K.reg('S11', { leftLabel: 'US ROCKET QUOTE', rightLabel: 'PRICE TAG', value: '$50M+ ONE-WAY', status: 'TOO EXPENSIVE', statusColor: '#ff7a66', sub: 'FOR A SINGLE TINY GREENHOUSE' }, K => {
     const sc = K.indoor({ wall: 0x2b364a, floor: 0x454a54, window: false });
     sc.background = new THREE.Color(0x161c2b);
-    const hg = H.hangarShell(sc, { wall: 0x354259, floor: 0x454c59, crane: true, npcs: 8, carts: true });
-    H.dressRoom(sc, { seed: 111, artText: 'COMMERCIAL LAUNCH CATALOG', rugColor: 0x22304a, extraBooks: false });
+    const hg = H.hangarShell(sc, { wall: 0x354259, floor: 0x454c59, crane: true, npcs: 0, carts: false });
     sc.add(box(2.2, 0.5, 2.2, 0x454d59, -2.4, 0.25, -0.5));
-    const dr = H.rocketModel({ r: 0.44, h1: 3.6, h2: 1.3, bodyCol: 0x5fa4e6 }); dr.position.set(-2.4, 0.5, -0.5); sc.add(dr);
-    H.put(sc, K.sign('$50M+ DELTA/ATLAS', 2.4, 0.48, { bg: '#381616', color: '#ff9885' }), -2.4, 3.3, 0.8);
+    const dr = H.rocketModel({ r: 0.42, h1: 3.1, h2: 1.1, bodyCol: 0x5fa4e6 }); dr.position.set(-2.1, 0.5, -0.5); sc.add(dr);
+    sc.add(box(0.08, 2.2, 0.08, 0x454d59, -3.8, 1.1, 0.2));
+    H.put(sc, K.sign('$50M+ DELTA/ATLAS', 2.2, 0.46, { bg: '#381616', color: '#ff9885' }), -3.8, 2.35, 0.25);
     sc.add(cyl(1.1, 1.2, 0.7, 0x3b4454, 2.4, 0.35, -0.5, 14));
     sc.add(mesh(new THREE.SphereGeometry(0.65, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0x5ee09a, { transparent: true, opacity: 0.55 }), 2.4, 0.7, -0.5));
-    H.put(sc, K.sign('TINY GREENHOUSE', 2.1, 0.45, { bg: '#163829', color: '#8affb8' }), 2.4, 2.0, 0.2);
+    H.put(sc, K.sign('TINY GREENHOUSE', 2.1, 0.45, { bg: '#163829', color: '#8affb8' }), 2.4, 2.15, -0.2);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       hg.update(t); dr.rotation.y = t * 0.35;
-      K.dolly(cam, k, [-2.8, 3.0, 9.2], [2.6, 2.8, 8.8], [0, 2.2, -0.5]);
+      K.dolly(cam, k, [-2.4, 3.0, 10.2], [2.4, 2.8, 9.8], [0, 2.2, -0.5]);
     } };
   });
 
   // S12 (b 57..67): Moscow Banquet Room — Falling Snow Outside Kremlin Onion Spires, Walking Staff & Animated Generals
   K.reg('S12', { leftLabel: 'MOSCOW • 2001–02', rightLabel: 'QUOTE', value: '$21M+ ICBM', status: 'MEETING DISASTER', statusColor: '#ff7a66', sub: 'INSULTED BY SOVIET CHIEFS' }, K => {
-    const sc = K.indoor({ wall: 0x6e2424, floor: 0x5c361e, window: true });
+    const sc = K.indoor({ wall: 0x6e2424, floor: 0x5c361e, window: false });
     sc.add(new THREE.AmbientLight(0xffe8cc, 0.55));
     H.dressRoom(sc, { seed: 121, artText: 'KOSMOTRAS MOSCOW', rugColor: 0x4d1818, extraBooks: false });
-    [[2.1, 0xc93b32], [2.6, 0x2f6fb8], [3.1, 0xe8c56a]].forEach(([dx, dc]) => {
-      sc.add(cyl(0.18, 0.22, 0.85, 0xf2e8d4, dx, 2.1, -5.2, 8));
-      sc.add(ball(0.24, dc, dx, 2.65, -5.2));
-    });
-    const snows = [];
-    for (let i = 0; i < 6; i++) { const sf = ball(0.06, 0xffffff, 1.8 + i * 0.28, 2.8, -4.6); sc.add(sf); snows.push(sf); }
     const bt = K.table({ w: 5.0, d: 1.5, h: 0.8, color: 0x4b2814 }); bt.position.set(0, 0, -0.5); sc.add(bt);
     const icbm = cyl(0.14, 0.16, 1.8, 0x3b4d3b, 0, 1.0, -0.5, 10); icbm.rotation.z = Math.PI / 2; sc.add(icbm);
-    H.put(sc, K.sign('$8M -> $21M ICBM', 2.0, 0.45, { bg: '#381616', color: '#ff9885' }), 0, 1.85, -0.5);
+    H.put(sc, K.sign('$8M -> $21M ICBM', 2.0, 0.46, { bg: '#381616', color: '#ff9885' }), 2.15, 2.55, -2.5);
     const gens = [];
     for (let i = -1; i <= 1; i++) {
       const gen = K.person({ shirt: 0x3b4238, hair: 0x9c9890 }); K.sit(gen); gen.position.set(i * 1.45, -0.34, -1.6); sc.add(gen); gens.push(gen);
     }
     const musk = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(musk); musk.position.set(0, -0.34, 0.7); musk.rotation.y = Math.PI; sc.add(musk);
-    const waiter = K.person({ shirt: 0xf2efe6, hair: 0x221a12 }); waiter.scale.setScalar(0.8); waiter.rotation.y = Math.PI / 2; sc.add(waiter);
     const cam = K.camera(37);
     return { scene: sc, camera: cam, update(t, k) {
-      snows.forEach((s, i) => { s.position.y = 3.2 - ((t * 0.8 + i * 0.3) % 1.4); });
       gens.forEach((g, i) => { g.parts.armR.rotation.x = -0.7 + Math.sin(t * 2.5 + i) * 0.25; g.parts.head.rotation.y = Math.sin(t * 1.6 + i) * 0.22; });
-      waiter.position.set(H.loopPos(t, -2, 1.3, 4.5), 0, -2.8); K.walk(waiter, t * 4.8, 0.45);
-      K.dolly(cam, k, [-2.5, 2.35, 5.2], [2.4, 2.25, 5.0], [0, 1.35, -0.5]);
+      K.dolly(cam, k, [-2.0, 2.35, 5.6], [2.0, 2.25, 5.4], [0, 1.35, -0.5]);
     } };
   });
 
@@ -1191,13 +1185,11 @@
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
     sc.add(box(12.5, 0.75, 5.4, 0x454c59, -4.5, 0.38, -1.0));
     H.put(sc, H.skyscraper({ w: 4.8, h: 4.6, d: 4.2, wall: '#5e6b78', trim: 0x3b4452, seed: 141, signText: 'OLD AEROSPACE', setback: false }), -7.5, 0.75, -4.2);
-    const tr = H.streetLife(sc, { along: 'x', roadX: -4.5, roadZ: -2.0, roadY: 0.75, width: 2.2, numCars: 6, numWalkers: 8, seed: 145, carSpeed: 4.0, halfSpan: 5.2, lamps: false, crosswalk: false });
-    const w1 = K.person({ shirt: 0xd49635, hair: 0x2a1d14 }); w1.rotation.y = Math.PI / 2; sc.add(w1);
+    const tr = H.streetLife(sc, { along: 'x', roadX: -4.5, roadZ: -2.4, roadY: 0.75, width: 2.0, numCars: 3, numWalkers: 4, seed: 145, carSpeed: 3.6, halfSpan: 5.0, lamps: false, crosswalk: false, carScale: 0.65 });
     const cr = H.rocketModel({ r: 0.42, h1: 3.0, h2: 1.1, bodyCol: 0xe8c56a }); cr.rotation.z = Math.PI / 2; cr.position.set(-3.5, 1.35, -0.2); sc.add(cr);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       sky.update(t); tr.update(t);
-      w1.position.set(H.loopPos(t, -2, 1.3, 4.5) - 4.0, 0.75, 1.2); K.walk(w1, t * 4.8, 0.48);
       waves.forEach((w, i) => { w.position.y = 0.05 + Math.sin(t * 2 + i) * 0.05; });
       const drop = (t * 0.35) % 1;
       cr.position.x = lerp(-4.5, 4.4, drop);
@@ -1217,10 +1209,7 @@
     sc.add(box(1.8, 1.5, 1.4, 0x3b4454, 4.8, 0.75, -1.5));
     { const _noz = mesh(new THREE.ConeGeometry(0.42, 0.9, 12), mat(0xc97b38, { metalness: 0.55 }), 4.8, 1.9, -1.5); sc.add(_noz); }
     const tFlame = ball(0.28, 0xff9422, 4.8, 2.55, -1.5, 0, { emissive: 0xff5a10, emissiveIntensity: 2.0 }); sc.add(tFlame);
-    [[-6.0, 0x2f6fb8], [-6.0, 0x9c3b32], [6.6, 0x456b48]].forEach(([px, col], i) => {
-      const pc = K.car(col); pc.scale.setScalar(0.85); pc.position.set(px, 0, i === 1 ? 0.4 : -1.5); sc.add(pc);
-    });
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 6.2, numCars: 8, numWalkers: 14, yellowCabs: true, seed: 155 });
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.8, width: 6.0, numCars: 5, numWalkers: 6, yellowCabs: true, seed: 155, carScale: 0.78 });
     const tom = K.person({ shirt: 0x3b6e9c, hair: 0x523620 }); tom.position.set(2.8, 0, -0.8); tom.rotation.y = -0.6; sc.add(tom);
     const gwyn = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); gwyn.position.set(-3.8, 0, -0.8); gwyn.rotation.y = 0.6; sc.add(gwyn);
     const cam = K.camera(39);
@@ -1236,7 +1225,7 @@
   K.reg('S16', { leftLabel: 'FIRST ROCKET', rightLabel: 'TARGET COST', value: 'FALCON 1 ($6.7M)', status: '1/8 COMPETITOR PRICE', statusColor: '#6de39b', sub: 'LEAN TWO-STAGE LAUNCHER' }, K => {
     const sc = K.indoor({ wall: 0x22324d, floor: 0x2b3648, window: false });
     sc.background = new THREE.Color(0x131d2e);
-    const hg = H.hangarShell(sc, { wall: 0x2c3c57, floor: 0x2b3648, crane: true, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x2c3c57, floor: 0x2b3648, crane: true, npcs: 0, carts: false });
     sc.add(box(9.2, 0.25, 4.4, 0x1c4a82, 0, 0.9, -0.4));
     const f1 = H.rocketModel({ r: 0.28, h1: 2.8, h2: 1.0, bodyCol: 0xf7f5ef });
     f1.rotation.z = Math.PI / 2; f1.position.set(-0.6, 1.35, -0.4); sc.add(f1);
@@ -1259,7 +1248,7 @@
     sc.add(box(2.4, 1.4, 2.2, 0xdfe4ea, -2.8, 1.05, -1.4));
     sc.add(box(2.4, 0.5, 2.4, 0x6e7580, 1.5, 0.55, -0.8));
     H.put(sc, H.gantryTower(4.2, 0x5c6470), 2.9, 0.35, -0.8);
-    const pad = H.padLife(sc, { cryoX: 1.5, cryoY: 2.0, cryoZ: -0.8, roadZ: 1.2, numTrucks: 0, numCrew: 2 });
+    const pad = H.padLife(sc, { cryoX: 1.5, cryoY: 2.0, cryoZ: -0.8, roadZ: 1.2, numTrucks: 0, numCrew: 0 });
     const supply = box(3.4, 0.6, 1.5, 0x7d3b32, 0, 0.35, 3.8); sc.add(supply);
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
@@ -1336,7 +1325,7 @@
     const sc = K.indoor({ wall: 0x2b3242, floor: 0x454a54, window: false });
     sc.background = new THREE.Color(0x141b2c);
     sc.fog = new THREE.Fog(0x141b2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x353d4f, floor: 0x484d59, crane: true, npcs: 8, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x353d4f, floor: 0x484d59, crane: true, npcs: 0, carts: false });
     H.dressRoom(sc, { seed: 201, artText: '2008 FINANCIAL CRISIS', rugColor: 0x4d1818, extraBooks: false });
     const rd = K.car(0xc93b32); rd.scale.setScalar(0.72); rd.position.set(-2.9, 0.08, -0.5); rd.rotation.y = Math.PI / 2; sc.add(rd);
     sc.add(box(1.4, 0.9, 0.8, 0x3b4454, -4.5, 0.45, -1.8));
@@ -1412,13 +1401,11 @@
     H.dressRoom(sc, { seed: 231, artText: 'NASA CRS: $1,600,000,000', rugColor: 0x264866 });
     const dsk = H.officeDesk({ w: 2.8, d: 1.35, seed: 232, soda: true }); dsk.position.set(-0.2, 0, -0.5); sc.add(dsk);
     sc.add(K.tree(4.2, -2.5, 0.9, 233, [0x266e38, 0x1e5c2c, 0x3b8f4d]));
-    const wt = H.windowTraffic(sc, { z: -5.8, y: 1.65, cars: 5, walkers: 4, seed: 235 });
+    const wt = H.windowTraffic(sc, { z: -6.0, y: 1.65, cars: 4, walkers: 0, seed: 235 });
     const el = K.person({ shirt: 0x222630, hair: 0x3d291a }); K.sit(el); el.position.set(-0.2, -0.34, -1.55); sc.add(el);
-    const aide = K.person({ shirt: 0x733b5c, hair: 0xc29248, longHair: true }); aide.rotation.y = Math.PI / 2; sc.add(aide);
     const cam = K.camera(36);
     return { scene: sc, camera: cam, update(t, k) {
       wt.update(t);
-      aide.position.set(H.loopPos(t, -2, 1.3, 4.5), 0, 1.6); K.walk(aide, t * 4.8, 0.45);
       el.parts.armR.rotation.x = -0.8 + Math.sin(t * 3) * 0.25;
       K.dolly(cam, k, [-2.2, 2.3, 4.4], [2.2, 2.1, 4.2], [0, 1.4, -0.5]);
     } };
@@ -1430,7 +1417,7 @@
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 6.4 });
     sc.add(box(12, 0.45, 5.5, 0x5c6470, 0, 0.22, -1.2));
     H.put(sc, H.gantryTower(6.5, 0x3b4454), 1.9, 0.45, -1.2);
-    const pad = H.padLife(sc, { cryoX: 0, cryoY: 3.4, cryoZ: -1.2, roadZ: 3.4, numTrucks: 3, numCrew: 0 });
+    const pad = H.padLife(sc, { cryoX: 0, cryoY: 3.4, cryoZ: -1.2, roadZ: 3.4, numTrucks: 0, numCrew: 0 });
     H.put(sc, H.rocketModel({ r: 0.42, h1: 4.3, h2: 1.5, legs: false, fins: false }), 2.8, 0.45, -1.2);
     H.put(sc, K.sign('FALCON 9 (-70%)', 2.6, 0.48, { bg: '#163829', color: '#8affb8' }), 2.8, 2.85, 0.35);
     H.put(sc, H.rocketModel({ r: 0.36, h1: 3.4, h2: 1.3, bodyCol: 0x9aa3b0 }), -3.2, 0.45, -1.4);
@@ -1459,7 +1446,7 @@
     const civic = K.car(0xc93b32); civic.position.set(-1.5, 0, -0.4); sc.add(civic);
     sc.add(box(3.2, 1.3, 2.2, 0x3b4852, 3.2, 0.65, -0.4));
     H.put(sc, K.sign('TRASHED: $35K', 2.4, 0.46, { bg: '#381616', color: '#ff9885' }), 3.2, 2.0, -0.3);
-    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 6.4, numCars: 10, numWalkers: 16, yellowCabs: true, seed: 252 });
+    const tr = H.streetLife(sc, { along: 'x', roadZ: 4.8, width: 6.0, numCars: 5, numWalkers: 6, yellowCabs: true, seed: 252, carScale: 0.78 });
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
       sky.update(t); tr.update(t);
@@ -1497,10 +1484,8 @@
     H.put(sc, H.rocketModel({ r: 0.28, h1: 2.2, h2: 0.8, legs: true, fins: true }), 2.2, 0.3, -1.6);
     H.put(sc, K.sign('VERTICAL LANDING PLAN', 4.6, 0.7, { bg: '#162438', color: '#ffe07d' }), 0, 3.05, -3.4);
     const crowd = K.crowd(8, { seed: 271, spread: 1.2 }); crowd.position.set(-1.5, 0, 1.2); sc.add(crowd);
-    const camMan = K.person({ shirt: 0x3b4859, hair: 0x2a1d14 }); camMan.rotation.y = Math.PI / 2; sc.add(camMan);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      camMan.position.set(H.loopPos(t, -2, 1.4, 4.8), 0, 2.2); K.walk(camMan, t * 5.0, 0.45);
       crowd.children.forEach((p, i) => { p.parts.head.rotation.y = Math.sin(t * 2 + i) * 0.28; });
       K.dolly(cam, k, [-2.5, 2.6, 7.2], [2.4, 2.5, 6.8], [0, 1.8, -1.4]);
     } };
@@ -1510,7 +1495,7 @@
   K.reg('S28', { leftLabel: 'OBSTACLE 1', rightLabel: 'PENALTY', value: '-30% PAYLOAD', status: 'GRAVITY TAX', statusColor: '#ff7a66', sub: 'LEGS • HYDRAULICS • GRID FINS • RESERVE FUEL' }, K => {
     const sc = K.indoor({ wall: 0x222c3d, floor: 0x2c3648, window: false });
     sc.background = new THREE.Color(0x131b2b);
-    const hg = H.hangarShell(sc, { wall: 0x2a354a, floor: 0x2c3648, crane: true, npcs: 8, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x2a354a, floor: 0x2c3648, crane: true, npcs: 0, carts: false });
     const rk = H.rocketModel({ r: 0.44, h1: 4.4, h2: 1.4, legs: true, fins: true });
     rk.position.set(-2.4, 0.35, -0.5); sc.add(rk);
     const cb = H.chartBoard({ w: 5.4, h: 3.55, title: 'RECOVERY MASS PENALTY', yLabels: ['0%', '-15%', '-30%'], xLabels: ['EXPENDABLE', 'REUSABLE'], bg: '#131d2e' });
@@ -1556,7 +1541,8 @@
   K.reg('S30', { leftLabel: 'OBSTACLE 3', rightLabel: 'LEGACY', value: '1986 & 2003 LOSS', status: '20,000 HAND-CHECKED TILES', statusColor: '#ff7a66', sub: 'WHO TRUSTS A CHARRED ROCKET?' }, K => {
     const sc = K.indoor({ wall: 0x2b3242, floor: 0x3b3f4a, window: false });
     sc.background = new THREE.Color(0x161822);
-    const hg = H.hangarShell(sc, { wall: 0x323b4d, floor: 0x3b3f4a, crane: true, npcs: 8, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x323b4d, floor: 0x3b3f4a, crane: true, npcs: 0, carts: false });
+    [-3.8, 3.8].forEach((tx, i) => { const tk = K.person({ shirt: i ? 0xd49635 : 0x2f75b8, hair: 0x2d1f16 }); tk.position.set(tx, 0, 0.6); tk.rotation.y = i ? -1.2 : 1.2; sc.add(tk); });
     for (let tx = -3; tx <= 3; tx += 0.7) for (let tz = -1.5; tz <= 1.5; tz += 0.7) {
       sc.add(box(0.55, 0.14, 0.55, (Math.round(tx + tz) % 3 === 0) ? 0x1a1c22 : 0x2c303a, tx, 0.1, tz));
     }
@@ -1595,7 +1581,7 @@
     const bt = H.meta('S32').beats;
     const sc = K.indoor({ wall: 0x161d2e, floor: 0x222836, window: false });
     sc.background = new THREE.Color(0x0f1422);
-    const hg = H.hangarShell(sc, { wall: 0x263245, floor: 0x28303d, crane: true, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x263245, floor: 0x28303d, crane: true, npcs: 0, carts: false });
     sc.add(cyl(1.65, 1.65, 0.85, 0x262b34, 0, 4.2, -0.5, 16));
     const plumes = [];
     for (let i = 0; i < 9; i++) {
@@ -1620,7 +1606,7 @@
     const sc = K.indoor({ wall: 0x1e283b, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x111a2c);
     sc.fog = new THREE.Fog(0x111a2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x28354a, floor: 0x262d3d, crane: false, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x28354a, floor: 0x262d3d, crane: true, npcs: 0, carts: false });
     sc.add(box(9.2, 0.72, 1.6, 0x1b2333, 0, 0.36, -1.8));
     const cb = H.chartBoard({ w: 9.2, h: 3.7, title: 'HOVER-SLAM: ALTITUDE vs VELOCITY', yLabels: ['0M', '500M', '1KM', '2KM'], xLabels: ['T-12S', 'T-8S', 'IGNITION', 'T-2S', '0.0M'], bg: '#131d2e' });
     cb.position.set(0, 2.72, -2.2); sc.add(cb);
@@ -1651,7 +1637,7 @@
     sc.add(H.detailedHouse(-7.5, -8.5, { wall: 0xb33f32, roof: 0x454952, carCol: 0xd4ccb8, seed: 341 }));
     sc.add(cyl(1.0, 1.0, 4.2, 0xd4ccb8, -11.0, 2.1, -8.5, 12));
     [[5.5, -5.5], [7.8, -4.0], [-4.5, -6.5]].forEach(([tx, tz], i) => sc.add(K.tree(tx, tz, 1.4, 345 + i)));
-    const pad = H.padLife(sc, { cryoX: 0, cryoY: 1.5, cryoZ: 0, roadZ: -6.8, numTrucks: 2, numCrew: 0 });
+    const pad = H.padLife(sc, { cryoX: 0, cryoY: 1.5, cryoZ: 0, roadZ: -6.8, numTrucks: 0, numCrew: 0 });
     sc.add(cyl(2.2, 2.4, 0.2, 0x62666e, 0, 0.1, 0, 16));
     const hopper = H.rocketModel({ r: 0.34, h1: 2.8, h2: 0, legs: true, bodyCol: 0xf7f5ef, plume: true });
     hopper.position.set(0, 0.25, 0); sc.add(hopper);
@@ -1805,7 +1791,7 @@
     const sc = K.indoor({ wall: 0x1a2438, floor: 0x262e3d, window: false });
     sc.background = new THREE.Color(0x11192a);
     sc.fog = new THREE.Fog(0x11192a, 22, 50);
-    const hg = H.hangarShell(sc, { wall: 0x1e2940, floor: 0x283142, crane: false, npcs: 5, carts: false });
+    const hg = H.hangarShell(sc, { wall: 0x1e2940, floor: 0x283142, crane: false, npcs: 0, carts: false });
     const bigScr = K.sign('LZ-1 TOUCHDOWN CONFIRMED', 6.4, 1.5, { bg: '#0c241d', color: '#5ee09a' });
     bigScr.position.set(0, 3.35, -4.5); sc.add(bigScr);
     const engs = [];
@@ -1820,12 +1806,6 @@
         sc.add(eng); engs.push(eng);
       }
     }
-    // Two excited flight directors walking through aisles
-    const dirs = [
-      { m: K.person({ shirt: 0xe8c56a, hair: 0x22160f }), off: -2.0, sp: 1.05, z: -0.05 },
-      { m: K.person({ shirt: 0xf2ede0, hair: 0x453224 }), off: 2.0, sp: -0.95, z: 1.95 }
-    ];
-    dirs.forEach(d => sc.add(d.m));
     const cam = K.camera(39);
     return { scene: sc, camera: cam, update(t, k) {
       hg.update(t);
@@ -1836,12 +1816,6 @@
         e.parts.head.rotation.x = Math.sin(t * 7 + i) * 0.18;
       });
       screens.forEach((s, i) => { s.material.emissiveIntensity = 0.65 + 0.4 * Math.sin(t * 5 + i); });
-      dirs.forEach(d => {
-        const px = H.loopPos(t, d.off, d.sp, 5.2);
-        d.m.position.set(px, 0, d.z);
-        d.m.rotation.y = d.sp > 0 ? Math.PI / 2 : -Math.PI / 2;
-        K.walk(d.m, t * 8.5, 0.5);
-      });
       K.dolly(cam, k, [-2.5, 2.95, 7.2], [2.5, 2.75, 6.8], [0, 1.85, -1.2]);
     } };
   });
@@ -1909,10 +1883,11 @@
     const sc = K.indoor({ wall: 0x1a2234, floor: 0x323847, window: false });
     sc.background = new THREE.Color(0x141b2c);
     sc.fog = new THREE.Fog(0x141b2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x263245, floor: 0x353c4a, crane: true, npcs: 8, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x263245, floor: 0x353c4a, crane: true, npcs: 0, carts: false });
     const b5 = H.rocketModel({ r: 0.5, h1: 4.5, h2: 0, bodyCol: 0xf4f2eb, interCol: 0x16181e, legs: true, fins: true });
     b5.position.set(0, 0.48, -0.5); sc.add(b5);
     sc.add(cyl(1.4, 1.6, 0.48, 0x3b4454, 0, 0.24, -0.5, 16));
+    [-2.0, 2.0].forEach((tx, i) => { const tk = K.person({ shirt: i ? 0xd49635 : 0x2f75b8, hair: 0x2d1f16 }); tk.position.set(tx, 0, 0.7); tk.rotation.y = i ? -1.1 : 1.1; sc.add(tk); });
     // Three slim standing pedestal signs well outside walking lanes and HUD
     function addPlaque(text, x, y, col, bg) {
       const p = box(0.08, y, 0.08, 0x454d59, x, y / 2, -0.6); sc.add(p);
@@ -1934,7 +1909,7 @@
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x111a2c);
     sc.fog = new THREE.Fog(0x111a2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x1f2b40, floor: 0x283142, crane: true, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x1f2b40, floor: 0x283142, crane: true, npcs: 0, carts: false });
     // Elevated dark slate podium plinth keeps bars & x-labels completely above bottom captions!
     sc.add(box(9.2, 0.72, 1.7, 0x1b2333, 0, 0.36, 0.2));
     const cb = H.chartBoard({ w: 9.2, h: 3.65, title: 'BOOSTER TURNAROUND: 365 DAYS -> < 14 DAYS', yLabels: ['0D', '100D', '200D', '365D'], xLabels: ['2017', '2019', '2021', '2023', '2025'], bg: '#131d2e' });
@@ -1965,7 +1940,7 @@
     const sc = K.indoor({ wall: 0x2e2222, floor: 0x3b3530, window: false });
     sc.background = new THREE.Color(0x1f171a);
     sc.fog = new THREE.Fog(0x1f171a, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x3b2a2a, floor: 0x3b3530, crane: true, npcs: 7, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x3b2a2a, floor: 0x3b3530, crane: false, npcs: 0, carts: false });
     sc.add(box(11.0, 0.35, 3.2, 0x3b4454, 0, 0.18, -0.8));
     const beacons = [];
     [-3.4, 0, 3.4].forEach((bx, idx) => {
@@ -1973,24 +1948,13 @@
       const beacon = ball(0.18, 0xff6a55, bx, 1.85, -0.8, 0, { emissive: 0xff3b22, emissiveIntensity: 1.5 });
       sc.add(beacon); beacons.push(beacon);
     });
-    const foreCrew = [];
-    for (let i = 0; i < 4; i++) {
-      const tk = K.person({ shirt: i % 2 ? 0x525a66 : 0xd49635, hair: 0x2a1d14 });
-      sc.add(tk);
-      foreCrew.push({ m: tk, off: -3.5 + i * 2.2, sp: i % 2 ? 0.85 : -0.78, z: 1.45 + (i % 2) * 0.45 });
-    }
+    const sup = K.person({ shirt: 0x525a66, hair: 0x2a1d14 }); sup.position.set(-2.4, 0, 1.55); sup.rotation.y = 0.35; sc.add(sup);
     const wallSign = K.sign('REVENUE SHRINKS WITHOUT NEW DEMAND', 6.8, 0.9, { bg: '#2b1414', color: '#ff9885' });
     wallSign.position.set(0, 3.25, -4.5); sc.add(wallSign);
     const cam = K.camera(38);
     return { scene: sc, camera: cam, update(t, k) {
-      hg.update(t);
+      hg.update(t); K.idle(sup, t);
       beacons.forEach((b, i) => { b.material.emissiveIntensity = 0.7 + 1.1 * Math.sin(t * 5 + i * 1.4); });
-      foreCrew.forEach((f, i) => {
-        const px = H.loopPos(t, f.off, f.sp, 5.6);
-        f.m.position.set(px, 0, f.z);
-        f.m.rotation.y = f.sp > 0 ? Math.PI / 2 : -Math.PI / 2;
-        K.walk(f.m, t * 7.2 + i, 0.48);
-      });
       K.dolly(cam, k, [-2.8, 2.75, 8.8], [2.8, 2.6, 8.4], [0, 1.75, -0.8]);
     } };
   });
@@ -2089,8 +2053,8 @@
     sc.add(new THREE.AmbientLight(0xfff4e0, 0.5));
     const sky = H.skyLife(sc, { clouds: 5, plane: true, yCloud: 7.4 });
     const pad = H.padLife(sc, { cryoX: -5.8, cryoY: 2.9, cryoZ: -3.5, roadZ: 3.9, numTrucks: 0, numCrew: 0 });
-    sc.add(K.road({ width: 4.2, length: 90, z: 3.9, along: 'x' }));
-    const hwy = H.streetLife(sc, { along: 'x', roadZ: 3.9, width: 4.2, numCars: 7, numWalkers: 0, carSpeed: 6.2, seed: 465, lamps: false, crosswalk: false });
+    sc.add(K.road({ width: 3.4, length: 90, z: 4.5, along: 'x' }));
+    const hwy = H.streetLife(sc, { along: 'x', roadZ: 4.5, width: 3.4, numCars: 3, numWalkers: 0, carSpeed: 4.8, seed: 465, lamps: false, crosswalk: false, carScale: 0.68 });
     sc.add(H.palmTree(-9.0, -4.0, 1.25, 461)); sc.add(H.palmTree(9.0, -4.0, 1.25, 462));
     [-5.8, -4.6].forEach(tx => sc.add(cyl(0.45, 0.45, 2.8, 0xf2f0e8, tx, 1.4, -3.5, 12)));
     sc.add(box(11.4, 0.4, 5.5, 0x62666e, 0, 0.2, -1.5));
@@ -2117,7 +2081,7 @@
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x111a2c);
     sc.fog = new THREE.Fog(0x111a2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x1f283b, floor: 0x262d3d, crane: true, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x1f283b, floor: 0x262d3d, crane: true, npcs: 0, carts: false });
     sc.add(box(2.2, 0.6, 1.4, 0x3b4454, -2.6, 0.3, -0.5));
     const carb = box(1.8, 2.6, 0.4, 0x22252c, -2.6, 1.9, -0.5); sc.add(carb);
     H.put(sc, K.sign('CARBON FIBER: CRACKS', 3.0, 0.58, { bg: '#2e1414', color: '#ff8e7a' }), -2.6, 3.55, -0.45);
@@ -2227,7 +2191,7 @@
     const sc = K.indoor({ wall: 0x162030, floor: 0x262d3d, window: false });
     sc.background = new THREE.Color(0x111a2c);
     sc.fog = new THREE.Fog(0x111a2c, 22, 52);
-    const hg = H.hangarShell(sc, { wall: 0x1e293d, floor: 0x283142, crane: true, npcs: 6, carts: true });
+    const hg = H.hangarShell(sc, { wall: 0x1e293d, floor: 0x283142, crane: true, npcs: 0, carts: false });
     // Slate plinth raises bars & value badges cleanly above subtitles!
     sc.add(box(9.2, 0.72, 1.7, 0x1b2333, 0, 0.36, 0.2));
     const cb = H.chartBoard({ w: 9.2, h: 3.65, title: 'COST PER KG TO ORBIT (1969 — 2026)', yLabels: ['$0', '$2K', '$25K', '$50K'], xLabels: ['1969 APOLLO', '2017 FALCON 9', 'STARSHIP GOAL'], bg: '#131d2e' });
@@ -2268,20 +2232,17 @@
     // Descending lunar cargo hopper in upper-left sky!
     const hopper = H.rocketModel({ r: 0.28, h1: 1.4, h2: 0.6, steel: true, legs: true, plume: true });
     sc.add(hopper);
-    // Three pressurized 6-wheel rovers driving continuously along distinct lanes
+    // Two realistic 6-wheel lunar space rovers driving cleanly between habitat dome & solar wing
     const rovers = [
-      { m: K.car(0xf2efe6), off: -3.5, sp: 0.85, z: 1.35 },
-      { m: K.car(0xe8c56a), off: 3.0, sp: -0.78, z: 2.55 },
-      { m: K.car(0x5fa4e6), off: 0.5, sp: 0.72, z: 3.3 }
+      { m: H.spaceRover(0xf2efe6), off: -3.2, sp: 0.75, z: 1.4 },
+      { m: H.spaceRover(0xdce4f0), off: 3.4, sp: -0.68, z: 2.65 }
     ];
-    rovers.forEach(r => { r.m.scale.setScalar(0.54); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
-    // Five spacesuited astronauts walking across base paths
+    rovers.forEach(r => { r.m.scale.setScalar(0.68); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
+    // Three spacesuited astronauts walking across base paths
     const astros = [
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x3b4454 }), off: -2.0, sp: 0.7, z: 0.4 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0xe8c56a }), off: 2.5, sp: -0.65, z: 0.5 },
-      { m: K.person({ shirt: 0x5fa4e6, pants: 0xf4f2eb, hair: 0x22262e }), off: 0.0, sp: 0.62, z: 1.95 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x264873 }), off: -4.0, sp: -0.75, z: 2.0 },
-      { m: K.person({ shirt: 0xe8c56a, pants: 0xf4f2eb, hair: 0x2d1f16 }), off: 3.5, sp: 0.6, z: 0.8 }
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x3b4454 }), off: -2.4, sp: 0.65, z: 0.4 },
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0xe8c56a }), off: 2.2, sp: -0.6, z: 0.55 },
+      { m: K.person({ shirt: 0x5fa4e6, pants: 0xf4f2eb, hair: 0x22262e }), off: 0.0, sp: 0.58, z: 2.0 }
     ];
     astros.forEach(a => sc.add(a.m));
     const cam = K.camera(39);
@@ -2320,17 +2281,14 @@
       sc.add(ball(0.45, 0x4ea148, hx, 0.45, -0.5));
     });
     const marsRovers = [
-      { m: K.car(0xf2efe6), off: 0, sp: 0.95, z: 2.75 },
-      { m: K.car(0xe8c56a), off: -4.2, sp: -0.82, z: 3.55 },
-      { m: K.car(0x5fa4e6), off: 4.5, sp: 0.75, z: 1.95 }
+      { m: H.spaceRover(0xf2efe6), off: -2.0, sp: 0.8, z: 2.55 },
+      { m: H.spaceRover(0xdce4f0), off: 3.5, sp: -0.72, z: 3.45 }
     ];
-    marsRovers.forEach(r => { r.m.scale.setScalar(0.56); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
+    marsRovers.forEach(r => { r.m.scale.setScalar(0.7); r.m.rotation.y = r.sp > 0 ? Math.PI / 2 : -Math.PI / 2; sc.add(r.m); });
     const crew = [
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x264873 }), off: -2.2, sp: 0.72, z: 1.45 },
-      { m: K.person({ shirt: 0xe8c56a, pants: 0xf4f2eb, hair: 0x2d1f16 }), off: 1.8, sp: -0.68, z: 1.65 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x5ea8ff }), off: -4.5, sp: 0.65, z: 2.2 },
-      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0xc29248 }), off: 4.0, sp: -0.74, z: 1.2 },
-      { m: K.person({ shirt: 0x5fa4e6, pants: 0xf4f2eb, hair: 0x22262e }), off: 0.5, sp: 0.6, z: 2.4 }
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x264873 }), off: -2.4, sp: 0.68, z: 1.4 },
+      { m: K.person({ shirt: 0xe8c56a, pants: 0xf4f2eb, hair: 0x2d1f16 }), off: 1.8, sp: -0.65, z: 1.65 },
+      { m: K.person({ shirt: 0xf4f2eb, pants: 0xf4f2eb, hair: 0x5ea8ff }), off: -4.2, sp: 0.62, z: 2.05 }
     ];
     crew.forEach(c => sc.add(c.m));
     const cam = K.camera(39);
